@@ -27,6 +27,22 @@
                         <span class="badge curator-badge" id="ajp-curator-imports-size">0</span>
                     </a>
                 </li>
+                <li role="presentation" id="ajp-curator-bg-import-tab" class="ajp-curator-bg-tab">
+                    <a href="#ajp-curator-imports-tab" role="tab" data-toggle="tab" class="ajp-curator-bg-import-link"
+                       title="{% trans 'Background import is active' %}">
+                        <span class="ajp-curator-bg-spinner" aria-hidden="true"></span>
+                        <span>{% trans "Background import" %}: </span>
+                        <span class="badge badge-success" id="ajp-curator-bg-import-pending-count">0</span>
+                    </a>
+                </li>
+                <li role="presentation" id="ajp-curator-bg-failed-tab" class="ajp-curator-bg-tab">
+                    <a href="#" id="ajp-curator-view-failed-button" class="ajp-curator-bg-failed-link"
+                       title="{% trans 'View failed imports' %}">
+                        <span class="ajp-curator-bg-failed-icon" aria-hidden="true">⚠</span>
+                        <span>{% trans "Errors" %}: </span>
+                        <span class="badge badge-danger ajp-curator-bg-failed-badge" id="ajp-curator-bg-failed-count">0</span>
+                    </a>
+                </li>
             </ul>
         </div>
         <div class="tab-content">

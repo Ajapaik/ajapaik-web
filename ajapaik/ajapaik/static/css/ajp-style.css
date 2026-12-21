@@ -2791,3 +2791,54 @@ iframe[title*="chat" i][src*="tawk.to"],
     top: -9999px !important;
     left: -9999px !important;
 }
+
+/* Curator background import status tabs & failed imports modal */
+@keyframes ajp-curator-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.ajp-curator-bg-tab {
+    display: none;
+}
+
+.ajp-curator-bg-import-link {
+    color: #28a745;
+    font-weight: bold;
+}
+
+.ajp-curator-bg-spinner {
+    width: 14px;
+    height: 14px;
+    display: inline-block;
+    vertical-align: -2px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: ajp-curator-spin 0.75s linear infinite;
+}
+
+.ajp-curator-bg-failed-link {
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.ajp-curator-bg-failed-icon {
+    display: inline-block;
+    vertical-align: -1px;
+    font-size: 14px;
+}
+
+.ajp-curator-bg-failed-badge {
+    background-color: #dc3545;
+    color: #ffffff;
+}
+
+.ajp-curator-failed-modal-icon {
+    font-size: 1.2rem;
+}
+
+.ajp-curator-failed-time-col {
+    width: 80px;
+}

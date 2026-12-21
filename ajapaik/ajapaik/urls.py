@@ -263,6 +263,11 @@ urlpatterns = [
         name="curator_import_list",
     ),
     path(
+        "curator-import-status/",
+        curator_views.curator_import_status,
+        name="curator_import_status",
+    ),
+    path(
         "public-album-create-handler/", views.public_add_album, name="public_add_album"
     ),
     path("public-area-create-handler/", views.public_add_area),
