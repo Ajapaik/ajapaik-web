@@ -9,6 +9,7 @@ from django.core.files.base import ContentFile
 from requests import get
 
 from ajapaik.ajapaik.models import Album, AlbumPhoto, GeoTag, Licence, Photo, Source
+from ajapaik.ajapaik_curator.utils import get_pending_curator_import_ids
 
 
 def finna_cut_title(title, short_title):
@@ -274,7 +275,7 @@ class FinnaDriver:
         ids = None
         page_count = 0
         if "records" in response:
-            ids = [p["id"] for p in response["records"]]
+            ids = [str(p["id"]) for p in response["records"]]
         if "resultCount" in response:
             page_count = ceil(float(response["resultCount"]) / float(self.page_size))
         transformed = {
@@ -285,11 +286,12 @@ class FinnaDriver:
         existing_photos = Photo.objects.filter(
             source__description="Finna", external_id__in=ids
         ).all()
+        pending_ids = get_pending_curator_import_ids("Finna", ids)
         for p in response["records"]:
             existing_photo = existing_photos.filter(external_id=p["id"]).first()
+            is_pending = str(p["id"]) in pending_ids
             if (
-                remove_existing
-                and existing_photo
+                (remove_existing and (existing_photo or is_pending))
                 or "images" not in p
                 or not p["images"]
             ):
@@ -369,6 +371,8 @@ class FinnaDriver:
                         .values_list("id", "name")
                         .distinct()
                     )
+                elif is_pending:
+                    transformed_item["isPending"] = True
                 transformed["result"]["firstRecordViews"].append(transformed_item)
 
         transformed = dumps(transformed)
