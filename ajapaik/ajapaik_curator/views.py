@@ -1,5 +1,6 @@
 import datetime
 import json
+import logging
 import os
 import ssl
 import traceback
@@ -18,6 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import ensure_csrf_cookie
+from haystack import connections
 from PIL import Image, ImageOps
 from rest_framework.renderers import JSONRenderer
 
@@ -299,10 +301,15 @@ def curator_update_my_album(request):
         album.save(update_fields=fields_to_update)
 
         try:
-            from haystack import connections
-            connections["default"].get_unified_index().get_index(Album).update_object(album)
+            connections["default"].get_unified_index().get_index(Album).update_object(
+                album
+            )
         except Exception:
-            pass
+            logging.getLogger(__name__).warning(
+                "Failed to update Haystack search index for album %s",
+                album.id,
+                exc_info=True,
+            )
 
         return JsonResponse(
             {
