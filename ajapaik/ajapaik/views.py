@@ -10,7 +10,7 @@ from django.contrib.gis.measure import D
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import F, Max, Min, Q, Sum
-from django.http import HttpResponse, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -35,6 +35,12 @@ from ajapaik.ajapaik.forms import (
     GameNextPhotoForm,
     PhotoLikeForm,
     SelectionUploadForm,
+)
+from ajapaik.ajapaik.iiif_utils import (
+    build_iiif_full_path,
+    build_iiif_thumb_path,
+    calculate_contained_size,
+    x_accel_redirect_response,
 )
 from ajapaik.ajapaik.models import (
     Album,
@@ -101,9 +107,32 @@ def image_thumb(request, photo_id=None, thumb_size=400, pseudo_slug=None):
 
     p = (
         Photo.objects.filter(id=photo_id)
-        .only("id", "image", "rephoto_of_id", "height", "width")
+        .select_related("rephoto_of")
+        .only(
+            "id",
+            "image",
+            "rephoto_of_id",
+            "height",
+            "width",
+            "flip",
+            "invert",
+            "rotated",
+            "rephoto_of__id",
+            "rephoto_of__width",
+            "rephoto_of__height",
+            "rephoto_of__image",
+        )
         .first()
     )
+    if p is None:
+        raise Http404
+
+    if getattr(settings, "IIIF_THUMBNAILS_ENABLED", False):
+        return x_accel_redirect_response(
+            build_iiif_thumb_path(
+                p, thumb_size=thumb_size, original_photo=p.rephoto_of
+            )
+        )
 
     thumb_str = f"{thumb_size!s}x{thumb_size!s}"
 
@@ -135,7 +164,13 @@ def get_image_thumb(request, image, content):
 
 @cache_control(max_age=604800)
 def image_full(request, photo_id=None, pseudo_slug=None):
-    p = get_object_or_404(Photo, id=photo_id)
+    p = get_object_or_404(
+        Photo.objects.only("id", "image", "flip", "invert", "rotated"),
+        id=photo_id,
+    )
+    if getattr(settings, "IIIF_THUMBNAILS_ENABLED", False):
+        return x_accel_redirect_response(build_iiif_full_path(p))
+
     content = p.image.read()
 
     return HttpResponse(content, content_type="image/jpg")
@@ -702,7 +737,12 @@ def photo_slug(request, photo_id=None, pseudo_slug=None):
     original_thumb_size = None
     first_geotaggers = []
     if photo_obj:
-        original_thumb_size = get_thumbnail(photo_obj.image, "1024x1024").size
+        if getattr(settings, "IIIF_THUMBNAILS_ENABLED", False):
+            original_thumb_size = calculate_contained_size(
+                photo_obj.width, photo_obj.height, 1024
+            )
+        else:
+            original_thumb_size = get_thumbnail(photo_obj.image, "1024x1024").size
         geotags = (
             GeoTag.objects.filter(photo_id=photo_obj.id)
             .distinct("user_id")
