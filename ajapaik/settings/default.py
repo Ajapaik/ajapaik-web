@@ -495,3 +495,9 @@ INTERNAL_IPS = [
     # ...
 ]
 RECAPTCHA_ENABLED = True
+
+# IIIF 3.0 image serving via Cantaloupe + Nginx X-Accel-Redirect (Optane proxy_cache).
+# Keep disabled by default so local dev / CI environments without Nginx + Cantaloupe
+# continue using sorl-thumbnail. Enable in production local settings.
+IIIF_THUMBNAILS_ENABLED = False
+IIIF_IMAGE_PATH_PREFIX = "/iiif/3"

@@ -42,6 +42,10 @@ from rest_framework.views import APIView, exception_handler
 from sorl.thumbnail import get_thumbnail
 
 from ajapaik.ajapaik import forms
+from ajapaik.ajapaik.iiif_utils import (
+    build_iiif_thumb_path,
+    x_accel_redirect_response,
+)
 from ajapaik.ajapaik.models import (
     Album,
     AlbumPhoto,
@@ -438,6 +442,11 @@ def api_album_thumb(request, album_id, thumb_size=250):
             random_image = sa.photos.order_by("?").first()
             if random_image:
                 break
+    if getattr(settings, "IIIF_THUMBNAILS_ENABLED", False) and random_image:
+        clamped_size = max(50, min(int(thumb_size), 2048))
+        return x_accel_redirect_response(
+            build_iiif_thumb_path(random_image, thumb_size=clamped_size)
+        )
     size_str = str(thumb_size)
     thumb_str = f"{size_str}x{size_str}"
     try:

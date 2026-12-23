@@ -1,0 +1,24 @@
+services:
+  cantaloupe:
+    build: .
+    container_name: ajapaik-cantaloupe
+    restart: unless-stopped
+    # Host network lets Cantaloupe reach PostgreSQL on 127.0.0.1:5434 directly
+    # while binding its own HTTP server strictly to 127.0.0.1:8182 (behind Nginx).
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      JAVA_OPTS: "-Xms512m -Xmx2g"
+    volumes:
+      - ./cantaloupe.properties:/opt/cantaloupe/cantaloupe.properties:ro
+      - ./delegates.rb:/opt/cantaloupe/delegates.rb:ro
+      - /home/ajapaik/ajapaik-web/media/uploads:/media/uploads:ro
+      - /work/iiif/ajapaik:/work/iiif/ajapaik:ro
+      - /media/p4800x/ajapaik-derivatives/cantaloupe-cache:/var/cache/cantaloupe:rw
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8182/iiif/3 >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
