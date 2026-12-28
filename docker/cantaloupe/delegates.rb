@@ -66,23 +66,23 @@ class CustomDelegate
     nil
   end
 
-  def deserialize_meta_identifier(meta_identifier)
+  def deserialize_meta_identifier(_meta_identifier)
     nil
   end
 
-  def serialize_meta_identifier(components)
+  def serialize_meta_identifier(_components)
     nil
   end
 
-  def pre_authorize(options = {})
+  def pre_authorize(_options = {})
     true
   end
 
-  def authorize(options = {})
+  def authorize(_options = {})
     true
   end
 
-  def filesystemsource_pathname(options = {})
+  def filesystemsource_pathname(_options = {})
     identifier = context['identifier'].to_s
     row = self.class.lookup_photo(identifier)
     return nil if row.nil? || row[:soft_deleted]
@@ -109,27 +109,27 @@ class CustomDelegate
     nil
   end
 
-  def extra_iiif2_information_response_keys(options = {})
+  def extra_iiif2_information_response_keys(_options = {})
     {}
   end
 
-  def extra_iiif3_information_response_keys(options = {})
+  def extra_iiif3_information_response_keys(_options = {})
     {}
   end
 
-  def source(options = {})
+  def source(_options = {})
     nil
   end
 
-  def overlay(options = {})
+  def overlay(_options = {})
     nil
   end
 
-  def redactions(options = {})
+  def redactions(_options = {})
     []
   end
 
-  def metadata(options = {})
+  def metadata(_options = {})
     nil
   end
 end

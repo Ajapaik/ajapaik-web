@@ -706,6 +706,12 @@ def _make_fullscreen(p):
         return {"url": p.image.url, "size": [p.image.width, p.image.height]}
 
 
+def _get_photo_display_thumb_size(photo_obj):
+    if getattr(settings, "IIIF_THUMBNAILS_ENABLED", False):
+        return calculate_contained_size(photo_obj.width, photo_obj.height, 1024)
+    return get_thumbnail(photo_obj.image, "1024x1024").size
+
+
 @ensure_csrf_cookie
 def photo_slug(request, photo_id=None, pseudo_slug=None):
     # Because of some bad design decisions, we have a URL /photo, let's just give a last photo
@@ -737,12 +743,7 @@ def photo_slug(request, photo_id=None, pseudo_slug=None):
     original_thumb_size = None
     first_geotaggers = []
     if photo_obj:
-        if getattr(settings, "IIIF_THUMBNAILS_ENABLED", False):
-            original_thumb_size = calculate_contained_size(
-                photo_obj.width, photo_obj.height, 1024
-            )
-        else:
-            original_thumb_size = get_thumbnail(photo_obj.image, "1024x1024").size
+        original_thumb_size = _get_photo_display_thumb_size(photo_obj)
         geotags = (
             GeoTag.objects.filter(photo_id=photo_obj.id)
             .distinct("user_id")
