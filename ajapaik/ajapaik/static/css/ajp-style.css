@@ -2932,8 +2932,15 @@ iframe[title*="chat" i][src*="tawk.to"],
 }
 
 .ajp-login-modal-dialog {
-    max-width: 390px;
-    margin: 1.25rem auto;
+    max-width: 380px;
+    margin: 64px 16px 16px auto;
+}
+
+@media (max-width: 575.98px) {
+    .ajp-login-modal-dialog {
+        max-width: calc(100% - 24px);
+        margin: 1.25rem auto;
+    }
 }
 
 .ajp-login-modal-content {

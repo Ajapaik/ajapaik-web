@@ -266,9 +266,24 @@ $('.ajp-navbar').autoHidingNavbar();
         },
     );
 
+    $(document).on('shown.bs.modal', '#ajp-auth-prompt-modal', function () {
+        if (!isUserLoggedIn()) {
+            $('#ajp-header-profile').attr('aria-expanded', 'true');
+        }
+    });
+
+    $(document).on('hidden.bs.modal', '#ajp-auth-prompt-modal', function () {
+        if (!isUserLoggedIn()) {
+            $('#ajp-header-profile').attr('aria-expanded', 'false');
+        }
+        if ($('.modal:visible').length) {
+            $('body').addClass('modal-open');
+        }
+    });
+
     $(document).on('click', '#ajp-session-expired-login-btn', function (e) {
         e.preventDefault();
-        window.handleAuthRequired('leaderboard');
+        openAuthPromptModal('leaderboard');
     });
 
     $(document).on('click', '#ajp-session-expired-dismiss-btn', function (e) {
@@ -933,6 +948,9 @@ $('.ajp-navbar').autoHidingNavbar();
 
     $(document).on('click', '#ajp-header-profile', function (e) {
         e.preventDefault();
+        if (!isUserLoggedIn() && openAuthPromptModal('leaderboard')) {
+            return;
+        }
         if (!window.isTop50 && !window.isLeaderboard) {
             window.updateLeaderboard();
         }

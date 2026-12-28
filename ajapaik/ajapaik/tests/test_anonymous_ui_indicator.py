@@ -169,6 +169,7 @@ def test_styles_define_login_button_and_session_banner_rules():
     assert "#ajp-session-expired-banner" in css
     assert ".ajp-social-login-btn" in css
     assert ".ajp-auth-modal" in css
+    assert ".ajp-login-modal-dialog" in css
     assert "prefers-reduced-motion" in css
 
 
