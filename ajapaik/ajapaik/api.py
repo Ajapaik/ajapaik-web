@@ -42,7 +42,7 @@ from rest_framework.views import APIView, exception_handler
 from sorl.thumbnail import get_thumbnail
 
 from ajapaik.ajapaik import forms
-from ajapaik.ajapaik.decorators import require_registered_user_response
+from ajapaik.ajapaik.decorators import registered_api_method
 from ajapaik.ajapaik.models import (
     Album,
     AlbumPhoto,
@@ -1116,10 +1116,8 @@ class RephotoUploadSettings(AjapaikAPIView):
     API endpoint for saving rephoto upload settings
     """
 
+    @registered_api_method
     def post(self, request):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         try:
             profile = request.get_user().profile
             profile.wikimedia_commons_rephoto_upload_consent = request.POST[
@@ -1672,10 +1670,8 @@ class SubmitSimilarPhotos(AjapaikAPIView):
     API endpoint for posting similar photos.
     """
 
+    @registered_api_method
     def post(self, request):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         points = 0
         profile = request.get_user().profile
         data = json.loads(request.body.decode("utf-8"))
@@ -1741,10 +1737,8 @@ class Transcriptions(AjapaikAPIView):
         }
         return JsonResponse(data, safe=False)
 
+    @registered_api_method
     def post(self, request):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         try:
             profile = request.get_user().profile
             photo = get_object_or_404(Photo, id=request.POST["photo"])
@@ -1799,10 +1793,8 @@ class SubmitTranscriptionFeedback(AjapaikAPIView):
     API endpoint for confirming transcription for an image.
     """
 
+    @registered_api_method
     def post(self, request):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         try:
             profile = request.get_user().profile
             if TranscriptionFeedback.objects.filter(
@@ -1826,10 +1818,8 @@ class UserSettings(AjapaikAPIView):
     API endpoint for saving user settings
     """
 
+    @registered_api_method
     def post(self, request):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         try:
             profile = request.get_user().profile
             profile.preferred_language = request.POST["preferredLanguage"]
@@ -1845,10 +1835,8 @@ class ChangeProfileDisplayName(AjapaikAPIView):
     API endpoint for changing user display name
     """
 
+    @registered_api_method
     def post(self, request):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         try:
             profile = request.get_user().profile
             profile.display_name = request.POST["display_name"]
@@ -1867,10 +1855,8 @@ class PhotoSuggestion(AjapaikAPIView):
     API endpoints for getting photo scene category and updating it
     """
 
+    @registered_api_method
     def get(self, request, photo_id):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         try:
             photo = get_object_or_404(Photo, id=photo_id)
             scene = "undefined"
@@ -1929,10 +1915,8 @@ class PhotoSuggestion(AjapaikAPIView):
         except:  # noqa
             return JsonResponse({"error": _("Something went wrong")}, status=500)
 
+    @registered_api_method
     def post(self, request):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         try:
             profile = request.get_user().profile
             data = json.loads(request.body.decode("utf-8"))
@@ -2021,10 +2005,8 @@ class PhotoAppliedOperations(AjapaikAPIView):
     API endpoints for getting photo scene category and updating it
     """
 
+    @registered_api_method
     def get(self, request, photo_id):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         try:
             photo = get_object_or_404(Photo, id=photo_id)
             flip = "undefined"
@@ -2080,10 +2062,8 @@ class PhotoAppliedOperations(AjapaikAPIView):
         except:  # noqa
             return JsonResponse({"error": _("Something went wrong")}, status=500)
 
+    @registered_api_method
     def post(self, request):
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         profile = request.get_user().profile
         data = json.loads(request.body.decode("utf-8"))
         flip = data["flip"]

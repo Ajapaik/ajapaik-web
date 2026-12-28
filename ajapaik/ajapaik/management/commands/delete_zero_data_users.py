@@ -36,11 +36,61 @@ PROFILE_EMPTY_TEXT_FIELDS = (
     "preferred_language",
 )
 
+# Static SQL statements for PostgreSQL maintenance (no string formatting).
+VACUUM_ANALYZE_STATEMENTS = (
+    "VACUUM ANALYZE auth_user",
+    "VACUUM ANALYZE project_profile",
+    "VACUUM ANALYZE django_session",
+)
+
 
 def _empty_text_q(prefix: str, field_name: str) -> Q:
     return Q(**{f"{prefix}{field_name}__isnull": True}) | Q(
         **{f"{prefix}{field_name}": ""}
     )
+
+
+def _extract_relation_descriptor(source_model, field):
+    """Extract ``(model_cls, lookup_attname, db_column, label)`` for a relation field."""
+    if not field.is_relation:
+        return None
+
+    # Forward M2M on User/Profile (e.g., User.groups, User.user_permissions)
+    if field.many_to_many and not field.auto_created:
+        through = field.remote_field.through
+        attname = f"{field.m2m_field_name()}_id"
+        return (
+            through,
+            attname,
+            field.m2m_column_name(),
+            f"{through._meta.label}.{attname}",
+        )
+
+    # Reverse FK / OneToOne pointing at User or Profile
+    if isinstance(field, (ManyToOneRel, OneToOneRel)):
+        related_model = field.related_model
+        if source_model is User and related_model is Profile:
+            return None
+        fk_field = field.field
+        return (
+            related_model,
+            fk_field.attname,
+            fk_field.column,
+            f"{related_model._meta.label}.{fk_field.attname}",
+        )
+
+    # Reverse M2M pointing at User or Profile
+    if isinstance(field, ManyToManyRel):
+        through = field.through
+        attname = f"{field.field.m2m_reverse_field_name()}_id"
+        return (
+            through,
+            attname,
+            field.field.m2m_reverse_name(),
+            f"{through._meta.label}.{attname}",
+        )
+
+    return None
 
 
 def discover_user_and_profile_relations():
@@ -53,58 +103,19 @@ def discover_user_and_profile_relations():
     discovered = []
     seen_table_columns = set()
 
-    def _add_relation(model_cls, lookup_attname: str, db_column: str, label: str):
-        if model_cls._meta.proxy or not model_cls._meta.managed:
-            return
-        key = (model_cls._meta.db_table, db_column)
-        if key in seen_table_columns:
-            return
-        seen_table_columns.add(key)
-        discovered.append((model_cls, lookup_attname, label))
-
     for source_model in (User, Profile):
         for field in source_model._meta.get_fields():
-            if not field.is_relation:
+            descriptor = _extract_relation_descriptor(source_model, field)
+            if descriptor is None:
                 continue
-
-            # Forward M2M on User/Profile (e.g., User.groups, User.user_permissions)
-            if field.many_to_many and not field.auto_created:
-                through = field.remote_field.through
-                col = field.m2m_column_name()
-                attname = f"{field.m2m_field_name()}_id"
-                _add_relation(
-                    through,
-                    attname,
-                    col,
-                    f"{through._meta.label}.{attname}",
-                )
+            model_cls, lookup_attname, db_column, label = descriptor
+            if model_cls._meta.proxy or not model_cls._meta.managed:
                 continue
-
-            # Reverse FK / OneToOne pointing at User or Profile
-            if isinstance(field, (ManyToOneRel, OneToOneRel)):
-                related_model = field.related_model
-                if source_model is User and related_model is Profile:
-                    continue
-                fk_field = field.field
-                _add_relation(
-                    related_model,
-                    fk_field.attname,
-                    fk_field.column,
-                    f"{related_model._meta.label}.{fk_field.attname}",
-                )
+            key = (model_cls._meta.db_table, db_column)
+            if key in seen_table_columns:
                 continue
-
-            # Reverse M2M pointing at User or Profile
-            if isinstance(field, ManyToManyRel):
-                through = field.through
-                col = field.field.m2m_reverse_name()
-                attname = f"{field.field.m2m_reverse_field_name()}_id"
-                _add_relation(
-                    through,
-                    attname,
-                    col,
-                    f"{through._meta.label}.{attname}",
-                )
+            seen_table_columns.add(key)
+            discovered.append((model_cls, lookup_attname, label))
 
     discovered.sort(key=lambda item: item[2])
     return discovered
@@ -222,9 +233,23 @@ class Command(BaseCommand):
             relations=relations,
         )
 
+        self._write_header(relations, min_age_days)
+
+        if not apply_changes:
+            self._run_dry_run(qs)
+            return
+
+        total_deleted = self._run_batched_delete(
+            qs=qs,
+            batch_size=batch_size,
+            max_delete=max_delete,
+            sleep_seconds=sleep_seconds,
+        )
+        self._post_delete_maintenance(total_deleted, run_vacuum)
+
+    def _write_header(self, relations, min_age_days: int):
         total_users = User.objects.count()
         underscore_users = User.objects.filter(username__startswith="_").count()
-
         self.stdout.write(
             f"Total auth_user rows: {total_users:,} "
             f"(underscore-prefixed: {underscore_users:,})"
@@ -234,37 +259,39 @@ class Command(BaseCommand):
             f"(min_age_days={min_age_days}, reserved={sorted(get_system_reserved_usernames())})"
         )
 
-        if not apply_changes:
-            candidate_count = qs.count()
-            sample = list(
-                qs.order_by("id").values_list("id", "username", "date_joined")[:5]
+    def _run_dry_run(self, qs):
+        candidate_count = qs.count()
+        sample = list(
+            qs.order_by("id").values_list("id", "username", "date_joined")[:5]
+        )
+        self.stdout.write(
+            self.style.WARNING(
+                f"[DRY-RUN] Eligible zero-data anonymous users to delete: {candidate_count:,}"
             )
-            self.stdout.write(
-                self.style.WARNING(
-                    f"[DRY-RUN] Eligible zero-data anonymous users to delete: {candidate_count:,}"
-                )
-            )
-            if sample:
-                self.stdout.write("Sample candidates (id, username, date_joined):")
-                for uid, uname, joined in sample:
-                    self.stdout.write(f"  - {uid}: {uname} ({joined})")
-            self.stdout.write(
-                "Re-run with --apply (and optionally --batch-size / --max-delete / --vacuum) to delete."
-            )
-            return
+        )
+        if sample:
+            self.stdout.write("Sample candidates (id, username, date_joined):")
+            for uid, uname, joined in sample:
+                self.stdout.write(f"  - {uid}: {uname} ({joined})")
+        self.stdout.write(
+            "Re-run with --apply (and optionally --batch-size / --max-delete / --vacuum) to delete."
+        )
 
+    def _compute_batch_limit(self, batch_size: int, max_delete, total_deleted: int) -> int:
+        if max_delete is None:
+            return batch_size
+        return min(batch_size, max(0, max_delete - total_deleted))
+
+    def _run_batched_delete(self, qs, batch_size: int, max_delete, sleep_seconds: float) -> int:
         started = time.monotonic()
         total_deleted = 0
         batches = 0
         last_id = 0
 
         while True:
-            limit = batch_size
-            if max_delete is not None:
-                remaining = max_delete - total_deleted
-                if remaining <= 0:
-                    break
-                limit = min(batch_size, remaining)
+            limit = self._compute_batch_limit(batch_size, max_delete, total_deleted)
+            if limit <= 0:
+                break
 
             batch_ids = list(
                 qs.filter(id__gt=last_id)
@@ -297,17 +324,21 @@ class Command(BaseCommand):
                 f"{batches} batch(es) ({elapsed_total:.1f}s)."
             )
         )
+        return total_deleted
 
-        if run_vacuum and total_deleted > 0:
+    def _post_delete_maintenance(self, total_deleted: int, run_vacuum: bool):
+        if total_deleted <= 0:
+            return
+        if run_vacuum:
             self._run_vacuum()
-        elif total_deleted > 0:
-            self.stdout.write(
-                "Tip: reclaim disk space and refresh planner stats in PostgreSQL with:\n"
-                "  VACUUM ANALYZE auth_user;\n"
-                "  VACUUM ANALYZE project_profile;\n"
-                "  VACUUM ANALYZE django_session;\n"
-                "And clear expired sessions with: python manage.py clearsessions"
-            )
+            return
+        self.stdout.write(
+            "Tip: reclaim disk space and refresh planner stats in PostgreSQL with:\n"
+            "  VACUUM ANALYZE auth_user;\n"
+            "  VACUUM ANALYZE project_profile;\n"
+            "  VACUUM ANALYZE django_session;\n"
+            "And clear expired sessions with: python manage.py clearsessions"
+        )
 
     def _run_vacuum(self):
         if connection.vendor != "postgresql":
@@ -323,9 +354,8 @@ class Command(BaseCommand):
             )
             return
 
-        tables = ("auth_user", "project_profile", "django_session")
         with connection.cursor() as cursor:
-            for table in tables:
-                self.stdout.write(f"Running VACUUM ANALYZE {table}...")
-                cursor.execute(f"VACUUM ANALYZE {table}")
+            for statement in VACUUM_ANALYZE_STATEMENTS:
+                self.stdout.write(f"Running {statement}...")
+                cursor.execute(statement)
         self.stdout.write(self.style.SUCCESS("VACUUM ANALYZE completed."))

@@ -673,6 +673,18 @@ def _make_fullscreen(p):
 
 
 @ensure_csrf_cookie
+def _should_record_photo_view(request) -> bool:
+    """Return True when a photo view should update view_count/session state.
+
+    Skips known crawlers/bots and cookieless unauthenticated requests so that
+    public GET traffic from bots does not mint django_session rows or write
+    UPDATE project_photo on every hit.
+    """
+    return not is_bot_request(request) and bool(
+        request.user.is_authenticated or request.session.session_key
+    )
+
+
 def photo_slug(request, photo_id=None, pseudo_slug=None):
     # Because of some bad design decisions, we have a URL /photo, let's just give a last photo
     if photo_id is None:
@@ -729,9 +741,7 @@ def photo_slug(request, photo_id=None, pseudo_slug=None):
         azimuth_count = geotags.filter(azimuth__isnull=False).count()
         first_rephoto = photo_obj.rephotos.all().first()
 
-    if not is_bot_request(request) and (
-        request.user.is_authenticated or request.session.session_key
-    ):
+    if _should_record_photo_view(request):
         user_view_array = request.session.get("user_view_array", [])
 
         if photo_obj.id not in user_view_array:

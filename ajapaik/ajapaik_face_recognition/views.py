@@ -12,7 +12,7 @@ from rest_framework.renderers import JSONRenderer
 
 from ajapaik.ajapaik.decorators import (
     registered_api_login_required,
-    require_registered_user_response,
+    registered_post_api_login_required,
 )
 from ajapaik.ajapaik.models import Album, AlbumPhoto, Points
 from ajapaik.ajapaik.serializers import PhotoFaceCategorizationSerializer
@@ -46,14 +46,12 @@ log = logging.getLogger(__name__)
 
 
 # TODO: These are API endpoint basically - move to api.py and implement with DRF?
+@registered_post_api_login_required
 def add_subject(request: HttpRequest) -> HttpResponse:
     form = FaceRecognitionAddPersonForm()
     context = {"form": form}
     status = 200
     if request.method == "POST":
-        auth_error = require_registered_user_response(request)
-        if auth_error is not None:
-            return auth_error
         profile = request.get_user().profile
         form = FaceRecognitionAddPersonForm(request.POST.copy())
         context["form"] = form

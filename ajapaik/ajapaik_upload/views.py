@@ -3,7 +3,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from ajapaik.ajapaik.decorators import _is_registered_user
+from ajapaik.ajapaik.decorators import registered_post_login_required
 from ajapaik.ajapaik.models import Album, AlbumPhoto, Licence, Photo
 from ajapaik.ajapaik_upload.forms import (
     UserPhotoUploadAddAlbumForm,
@@ -11,6 +11,7 @@ from ajapaik.ajapaik_upload.forms import (
 )
 
 
+@registered_post_login_required
 def user_upload(request):
     context = {
         "ajapaik_facebook_link": settings.AJAPAIK_FACEBOOK_LINK,
@@ -19,8 +20,6 @@ def user_upload(request):
     }
 
     if request.method == "POST":
-        if not _is_registered_user(request.user):
-            return redirect(f"{settings.LOGIN_URL}?next={request.get_full_path()}")
         form = UserPhotoUploadForm(request.POST, request.FILES)
         albums = request.POST.getlist("albums")
         profile = request.get_user().profile
@@ -75,13 +74,12 @@ def user_upload(request):
     return render(request, "user_upload/user_upload.html", {**context, "form": form})
 
 
+@registered_post_login_required
 def user_upload_add_album(request):
     context = {"ajapaik_facebook_link": settings.AJAPAIK_FACEBOOK_LINK}
     profile = request.get_user().profile
 
     if request.method == "POST":
-        if not _is_registered_user(request.user):
-            return redirect(f"{settings.LOGIN_URL}?next={request.get_full_path()}")
         form = UserPhotoUploadAddAlbumForm(request.POST, profile=profile)
 
         if form.is_valid():

@@ -11,6 +11,7 @@ from django.contrib.sessions.models import Session
 from django.core.management import call_command
 from django.test import RequestFactory
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 
 from ajapaik.ajapaik import api as ajapaik_api
 from ajapaik.ajapaik import views as ajapaik_views
@@ -149,7 +150,9 @@ def test_get_user_does_not_create_per_visitor_users_or_sessions():
 def test_get_user_returns_authenticated_user_unchanged():
     reset_shared_anonymous_user_cache()
     alice = User.objects.create_user(
-        username="alice", email="alice@example.com", password="secret"
+        username="alice",
+        email="alice@example.com",
+        password=get_random_string(16),
     )
     rf = RequestFactory()
     req = _attach_middleware(rf.get("/"), user=alice)
@@ -161,8 +164,10 @@ def test_get_user_returns_authenticated_user_unchanged():
 @pytest.mark.django_db
 def test_auth_backend_never_mints_anonymous_users():
     reset_shared_anonymous_user_cache()
+    valid_pass = get_random_string(16)
+    wrong_pass = get_random_string(16)
     alice = User.objects.create_user(
-        username="alice", email="alice@example.com", password="correct-password"
+        username="alice", email="alice@example.com", password=valid_pass
     )
     backend = AuthBackend()
     before_count = User.objects.count()
@@ -173,9 +178,10 @@ def test_auth_backend_never_mints_anonymous_users():
     assert User.objects.count() == before_count
 
     # Password auth continues to work normally
-    assert backend.authenticate(username="alice", password="wrong") is None
-    authed = backend.authenticate(username="alice", password="correct-password")
-    assert authed is not None and authed.pk == alice.pk
+    assert backend.authenticate(username="alice", password=wrong_pass) is None
+    authed = backend.authenticate(username="alice", password=valid_pass)
+    assert authed is not None
+    assert authed.pk == alice.pk
     assert backend.authenticate(user=alice) == alice
 
 
@@ -305,7 +311,9 @@ def test_photo_slug_bot_and_cookieless_do_not_write_view_count_or_session():
 
         # 3. Authenticated real user increments view_count once per session
         alice = User.objects.create_user(
-            username="alice", email="alice@example.com", password="secret"
+            username="alice",
+            email="alice@example.com",
+            password=get_random_string(16),
         )
         session = SessionStore()
         auth_req = _attach_middleware(

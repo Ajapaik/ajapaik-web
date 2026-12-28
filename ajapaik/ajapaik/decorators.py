@@ -2,6 +2,7 @@ from functools import wraps
 
 from django.conf import settings
 from django.contrib.auth.decorators import user_passes_test
+from django.contrib.auth.views import redirect_to_login
 from django.http import JsonResponse
 from django.utils.translation import gettext as _
 
@@ -68,6 +69,47 @@ def registered_api_login_required(view_func):
         error_response = require_registered_user_response(request)
         if error_response is not None:
             return error_response
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
+def registered_api_method(method_func):
+    """Decorator for class-based API view methods requiring a registered user."""
+
+    @wraps(method_func)
+    def _wrapped(self, request, *args, **kwargs):
+        error_response = require_registered_user_response(request)
+        if error_response is not None:
+            return error_response
+        return method_func(self, request, *args, **kwargs)
+
+    return _wrapped
+
+
+def registered_post_api_login_required(view_func):
+    """Decorator requiring a registered user on POST requests (returns 401 JSON)."""
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if request.method == "POST":
+            error_response = require_registered_user_response(request)
+            if error_response is not None:
+                return error_response
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
+def registered_post_login_required(view_func):
+    """Decorator requiring a registered user on POST requests (redirects to login)."""
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if request.method == "POST" and not _is_registered_user(
+            getattr(request, "user", None)
+        ):
+            return redirect_to_login(request.get_full_path(), login_url=settings.LOGIN_URL)
         return view_func(request, *args, **kwargs)
 
     return _wrapped
