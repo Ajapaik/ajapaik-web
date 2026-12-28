@@ -36,6 +36,7 @@ from ajapaik.ajapaik_face_recognition import views as face_views
 from ajapaik.ajapaik_geotags import views as geotag_views
 from ajapaik.ajapaik_object_recognition import views as object_views
 from ajapaik.ajapaik_profile import views as profile_views
+from ajapaik.ajapaik_upload import views as upload_views
 from ajapaik.ajapaik_video import views as video_views
 
 
@@ -482,3 +483,75 @@ def test_delete_zero_data_users_command_safety_and_batching():
         assert User.objects.filter(pk=uid).exists(), (
             f"Protected account '{label}' (id={uid}) was unexpectedly deleted!"
         )
+
+
+@pytest.mark.django_db
+def test_registered_user_succeeds_through_mutation_decorators():
+    reset_shared_anonymous_user_cache()
+    alice = User.objects.create_user(
+        username="alice_ok",
+        email="alice_ok@example.com",
+        password=get_random_string(16),
+    )
+    photo = _create_test_photo("Like target")
+    rf = RequestFactory()
+
+    # @registered_api_login_required allows registered user to like a photo
+    like_req = _attach_middleware(
+        rf.post("/photo/like/", {"photo": photo.id}), user=alice
+    )
+    like_resp = ajapaik_views.update_like_state(like_req)
+    assert like_resp.status_code == 200
+    assert PhotoLike.objects.filter(photo=photo, profile=alice.profile).exists()
+
+    # @registered_api_method allows registered user to save UserSettings
+    settings_req = _attach_middleware(
+        rf.post(
+            "/api/v1/user-settings/",
+            {"preferredLanguage": "et", "newsletterConsent": "True"},
+        ),
+        user=alice,
+    )
+    settings_resp = ajapaik_api.UserSettings().post(settings_req)
+    assert settings_resp.status_code == 200
+    alice.profile.refresh_from_db()
+    assert alice.profile.preferred_language == "et"
+
+    # @registered_login_required on /me/ redirects registered user to their profile
+    me_req = _attach_middleware(rf.get("/me/"), user=alice)
+    me_resp = profile_views.me(me_req)
+    assert me_resp.status_code == 302
+    assert f"/{alice.profile.id}" in me_resp["Location"]
+
+
+@pytest.mark.django_db
+def test_user_upload_post_redirects_unauthenticated_to_login():
+    reset_shared_anonymous_user_cache()
+    rf = RequestFactory()
+    legacy_anon = User.objects.create_user(username="_legacy_upload_anon")
+
+    for actor in (AnonymousUser(), legacy_anon):
+        for view_fn, path in (
+            (upload_views.user_upload, "/user-upload/"),
+            (upload_views.user_upload_add_album, "/user-upload-add-album/"),
+        ):
+            req = _attach_middleware(rf.post(path, {}), user=actor)
+            resp = view_fn(req)
+            assert resp.status_code == 302
+            assert settings.LOGIN_URL in resp["Location"]
+
+
+@pytest.mark.django_db
+def test_profile_user_view_never_marks_shared_profile_as_current_user():
+    reset_shared_anonymous_user_cache()
+    shared = get_shared_anonymous_user()
+    rf = RequestFactory()
+    req = _attach_middleware(rf.get(f"/user/{shared.profile.id}/"))
+
+    with patch(
+        "ajapaik.ajapaik_profile.views.render",
+        side_effect=lambda r, tpl, ctx: ctx,
+    ):
+        ctx = profile_views.user(req, shared.profile.id)
+
+    assert ctx["is_current_user"] is False
