@@ -178,13 +178,39 @@ def curator_search(request):
     return HttpResponse(response, content_type="application/json")
 
 
+def _album_name_translation_fields():
+    return [
+        field.name
+        for field in Album._meta.concrete_fields
+        if field.name == "name" or field.name.startswith("name_")
+    ]
+
+
+def _sync_parent_album_counts(old_parent, new_parent):
+    for parent in (old_parent, new_parent):
+        if parent is not None:
+            parent.set_calculated_fields()
+            parent.light_save()
+
+
+def _update_album_search_index(album):
+    try:
+        connections["default"].get_unified_index().get_index(Album).update_object(album)
+    except Exception:
+        logging.getLogger(__name__).warning(
+            "Failed to update Haystack search index for album %s",
+            album.id,
+            exc_info=True,
+        )
+
+
 def curator_my_album_list(request):
     user_profile = request.get_user().profile
     albums = (
         Album.objects.filter(
             Q(profile=user_profile, atype__in=[Album.CURATED, Album.PERSON])
         )
-        .only("id", "name", "photo_count_with_subalbums")
+        .only("id", "photo_count_with_subalbums", *_album_name_translation_fields())
         .order_by("-created")
     )
 
@@ -206,7 +232,7 @@ def curator_import_list(request):
     albums = (
         Album.objects.filter(profile=user_profile, atype=Album.AUTO)
         .annotate(photo_count_annotated=Count("albumphoto"))
-        .only("id", "name", "created")
+        .only("id", "created", *_album_name_translation_fields())
         .order_by("-created")
     )
 
@@ -258,69 +284,73 @@ def curator_get_album_info(request):
 def curator_update_my_album(request):
     album_edit_form = CuratorAlbumEditForm(request.POST)
     is_valid = album_edit_form.is_valid()
-    album_id = album_edit_form.cleaned_data["album_id"]
+    album_id = album_edit_form.cleaned_data.get("album_id") if is_valid else None
     user_profile = request.get_user().profile
-    if is_valid and album_id and user_profile:
-        try:
-            album = Album.objects.get(pk=album_id, profile=user_profile)
-        except ObjectDoesNotExist:
-            return HttpResponse("Album does not exist", status=404)
+    if not (is_valid and album_id and user_profile):
+        return HttpResponse("Faulty data", status=500)
 
-        album.name = album_edit_form.cleaned_data["name"]
-        album.description = album_edit_form.cleaned_data["description"]
-        album.open = album_edit_form.cleaned_data["open"]
-        album.is_public = album_edit_form.cleaned_data["is_public"]
-        fields_to_update = ["name", "description", "open", "is_public"]
-
-        if (
-            album_edit_form.cleaned_data["areaLat"]
-            and album_edit_form.cleaned_data["areaLng"]
-        ):
-            album.lat = album_edit_form.cleaned_data["areaLat"]
-            album.lon = album_edit_form.cleaned_data["areaLng"]
-            album.geography = Point(
-                x=float(album.lon), y=float(album.lat), srid=4326
-            )
-            fields_to_update.extend(["lat", "lon", "geography"])
-
-        parent_album_id = album_edit_form.cleaned_data["parent_album_id"]
-        if parent_album_id:
-            try:
-                parent_album = Album.objects.exclude(id=album.id).get(
-                    Q(profile=user_profile, is_public=True, pk=parent_album_id)
-                    | Q(open=True, pk=parent_album_id)
-                )
-                album.subalbum_of = parent_album
-            except ObjectDoesNotExist:
-                return HttpResponse("Invalid parent album", status=500)
-        else:
-            album.subalbum_of = None
-        fields_to_update.append("subalbum_of")
-
-        # Use update_fields to avoid expensive set_calculated_fields() and recursive parent saves
-        album.save(update_fields=fields_to_update)
-
-        try:
-            connections["default"].get_unified_index().get_index(Album).update_object(
-                album
-            )
-        except Exception:
-            logging.getLogger(__name__).warning(
-                "Failed to update Haystack search index for album %s",
-                album.id,
-                exc_info=True,
-            )
-
-        return JsonResponse(
-            {
-                "status": "OK",
-                "id": album.id,
-                "name": album.name,
-                "photo_count": album.photo_count_with_subalbums,
-            }
+    try:
+        album = Album.objects.select_related("subalbum_of").get(
+            pk=album_id, profile=user_profile
         )
+    except ObjectDoesNotExist:
+        return HttpResponse("Album does not exist", status=404)
 
-    return HttpResponse("Faulty data", status=500)
+    old_parent = album.subalbum_of
+    name_fields = _album_name_translation_fields()
+    before_names = {field: getattr(album, field) for field in name_fields}
+
+    album.name = album_edit_form.cleaned_data["name"]
+    album.description = album_edit_form.cleaned_data["description"]
+    album.open = album_edit_form.cleaned_data["open"]
+    album.is_public = album_edit_form.cleaned_data["is_public"]
+
+    changed_name_fields = [
+        field for field in name_fields if getattr(album, field) != before_names[field]
+    ]
+    fields_to_update = list(
+        dict.fromkeys(["name", *changed_name_fields, "description", "open", "is_public"])
+    )
+
+    if (
+        album_edit_form.cleaned_data["areaLat"]
+        and album_edit_form.cleaned_data["areaLng"]
+    ):
+        album.lat = album_edit_form.cleaned_data["areaLat"]
+        album.lon = album_edit_form.cleaned_data["areaLng"]
+        album.geography = Point(x=float(album.lon), y=float(album.lat), srid=4326)
+        fields_to_update.extend(["lat", "lon", "geography"])
+
+    parent_album_id = album_edit_form.cleaned_data["parent_album_id"]
+    if parent_album_id:
+        try:
+            parent_album = Album.objects.exclude(id=album.id).get(
+                Q(profile=user_profile, is_public=True, pk=parent_album_id)
+                | Q(open=True, pk=parent_album_id)
+            )
+            album.subalbum_of = parent_album
+        except ObjectDoesNotExist:
+            return HttpResponse("Invalid parent album", status=500)
+    else:
+        album.subalbum_of = None
+    fields_to_update.append("subalbum_of")
+
+    # Use update_fields to avoid expensive set_calculated_fields() and recursive parent saves
+    album.save(update_fields=fields_to_update)
+
+    if (old_parent.id if old_parent else None) != album.subalbum_of_id:
+        _sync_parent_album_counts(old_parent, album.subalbum_of)
+
+    _update_album_search_index(album)
+
+    return JsonResponse(
+        {
+            "status": "OK",
+            "id": album.id,
+            "name": album.name,
+            "photo_count": album.photo_count_with_subalbums,
+        }
+    )
 
 
 def curator_photo_upload_handler(request):

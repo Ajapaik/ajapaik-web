@@ -1,0 +1,231 @@
+import json
+from io import StringIO
+from unittest.mock import patch
+
+import pytest
+from django.contrib.auth.models import User
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.test import RequestFactory
+from django.utils.crypto import get_random_string
+from django.utils.translation import override
+
+from ajapaik.ajapaik.autocomplete_views import ParentAlbumAutocomplete
+from ajapaik.ajapaik.models import Album, AlbumPhoto, Photo
+from ajapaik.ajapaik.views import upload_photo_selection
+from ajapaik.ajapaik_curator import views as curator_views
+
+
+def _make_user(username="curator_tester"):
+    return User.objects.create_user(
+        username=username,
+        email=f"{username}@example.com",
+        password=get_random_string(16),
+    )
+
+
+def _make_album(profile, name="Test album", atype=Album.CURATED, **kwargs):
+    album = Album(
+        name=name,
+        profile=profile,
+        atype=atype,
+        is_public=kwargs.pop("is_public", True),
+        open=kwargs.pop("open", False),
+        **kwargs,
+    )
+    album.light_save()
+    return album
+
+
+def _make_photo(description="Test photo"):
+    photo = Photo(description=description)
+    photo.light_save()
+    return photo
+
+
+def _attach_user(request, user):
+    request.user = user
+    request.get_user = lambda: user
+    return request
+
+
+@pytest.mark.django_db
+def test_curator_update_my_album_persists_translated_name_without_recalculating():
+    user = _make_user("curator_translate")
+    album = _make_album(user.profile, name="Vana nimi")
+    rf = RequestFactory()
+
+    with (
+        override("en"),
+        patch.object(Album, "set_calculated_fields") as mock_recalc,
+        patch("ajapaik.ajapaik_curator.views._update_album_search_index") as mock_idx,
+    ):
+        req = _attach_user(
+            rf.post(
+                "/curator/update-my-album/",
+                {
+                    "album_id": album.id,
+                    "name": "New English Name",
+                    "description": "Updated description",
+                    "open": "on",
+                    "is_public": "on",
+                    "areaLat": "59.437",
+                    "areaLng": "24.7536",
+                },
+            ),
+            user,
+        )
+        resp = curator_views.curator_update_my_album(req)
+
+    assert resp.status_code == 200
+    payload = json.loads(resp.content)
+    assert payload["status"] == "OK"
+    assert payload["name"] == "New English Name"
+    mock_recalc.assert_not_called()
+    mock_idx.assert_called_once()
+
+    album.refresh_from_db()
+    with override("en"):
+        assert album.name == "New English Name"
+    assert album.description == "Updated description"
+    assert album.open is True
+    assert album.is_public is True
+    assert album.geography is not None
+
+
+@pytest.mark.django_db
+def test_curator_update_my_album_syncs_parent_counts_when_parent_changes():
+    user = _make_user("curator_parent")
+    old_parent = _make_album(user.profile, name="Old parent", is_public=True)
+    new_parent = _make_album(user.profile, name="New parent", is_public=True)
+    child = _make_album(user.profile, name="Child", subalbum_of=old_parent)
+    photo = _make_photo()
+    AlbumPhoto.objects.create(photo=photo, album=child, profile=user.profile)
+    old_parent.set_calculated_fields()
+    old_parent.light_save()
+    assert old_parent.photo_count_with_subalbums == 1
+    assert new_parent.photo_count_with_subalbums == 0
+
+    rf = RequestFactory()
+    with patch("ajapaik.ajapaik_curator.views._update_album_search_index"):
+        req = _attach_user(
+            rf.post(
+                "/curator/update-my-album/",
+                {
+                    "album_id": child.id,
+                    "name": "Child moved",
+                    "description": "",
+                    "is_public": "on",
+                    "parent_album_id": new_parent.id,
+                },
+            ),
+            user,
+        )
+        resp = curator_views.curator_update_my_album(req)
+
+    assert resp.status_code == 200
+    old_parent.refresh_from_db()
+    new_parent.refresh_from_db()
+    assert old_parent.photo_count_with_subalbums == 0
+    assert new_parent.photo_count_with_subalbums == 1
+
+
+@pytest.mark.django_db
+def test_curator_update_my_album_invalid_form_returns_500_without_keyerror():
+    user = _make_user("curator_invalid")
+    rf = RequestFactory()
+    req = _attach_user(rf.post("/curator/update-my-album/", {}), user)
+    resp = curator_views.curator_update_my_album(req)
+    assert resp.status_code == 500
+
+
+@pytest.mark.django_db
+def test_curator_lists_avoid_n_plus_one_queries(django_assert_num_queries):
+    user = _make_user("curator_n1")
+    for idx in range(5):
+        _make_album(user.profile, name=f"Curated {idx}", atype=Album.CURATED)
+        auto_album = _make_album(user.profile, name=f"Import {idx}", atype=Album.AUTO)
+        photo = _make_photo(f"Photo {idx}")
+        AlbumPhoto.objects.create(photo=photo, album=auto_album, profile=user.profile)
+
+    rf = RequestFactory()
+    with override("en"):
+        req_albums = _attach_user(rf.get("/curator/my-albums/"), user)
+        with django_assert_num_queries(1):
+            resp_albums = curator_views.curator_my_album_list(req_albums)
+        assert resp_albums.status_code == 200
+        assert len(json.loads(resp_albums.content)) == 5
+
+        req_imports = _attach_user(rf.get("/curator/my-imports/"), user)
+        with django_assert_num_queries(1):
+            resp_imports = curator_views.curator_import_list(req_imports)
+        assert resp_imports.status_code == 200
+        imports_data = json.loads(resp_imports.content)
+        assert len(imports_data) == 5
+        assert all(item["photo_count"] == 1 for item in imports_data)
+
+
+@pytest.mark.django_db
+def test_parent_album_autocomplete_limits_to_50_and_escapes_html():
+    user = _make_user("curator_ac")
+    for idx in range(55):
+        _make_album(user.profile, name=f"Album {idx}", is_public=True)
+    _make_album(user.profile, name="<script>alert(1)</script>", is_public=True)
+
+    rf = RequestFactory()
+    req = _attach_user(rf.get("/autocomplete/parent-album/"), user)
+    resp = ParentAlbumAutocomplete().get(req)
+    html = resp.content.decode("utf-8")
+
+    assert resp.status_code == 200
+    assert html.count("<span data-value=") == 50
+    assert "<script>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+@pytest.mark.django_db
+def test_set_calculated_fields_for_albums_single_and_missing():
+    user = _make_user("curator_cmd")
+    album = _make_album(user.profile, name="Recalc target")
+    photo = _make_photo()
+    AlbumPhoto.objects.create(photo=photo, album=album, profile=user.profile)
+
+    out = StringIO()
+    with patch.object(Album, "save", new=Album.light_save):
+        call_command("set_calculated_fields_for_albums", album.id, stdout=out)
+
+    album.refresh_from_db()
+    assert album.photo_count_with_subalbums == 1
+    assert f"Updated album {album.id}: 1 photos" in out.getvalue()
+
+    with pytest.raises(CommandError):
+        call_command("set_calculated_fields_for_albums", 999999999)
+
+
+@pytest.mark.django_db
+def test_upload_photo_selection_returns_only_curated_albums():
+    user = _make_user("curator_sel")
+    curated = _make_album(user.profile, name="Curated Album", atype=Album.CURATED)
+    auto_album = _make_album(user.profile, name="Auto Album", atype=Album.AUTO)
+    photo = _make_photo()
+    AlbumPhoto.objects.create(photo=photo, album=auto_album, profile=user.profile)
+
+    rf = RequestFactory()
+    with patch.object(Album, "save", new=Album.light_save):
+        req = _attach_user(
+            rf.post(
+                "/photo/selection/upload/",
+                {
+                    "selection": json.dumps([photo.id]),
+                    "albums": [str(curated.id)],
+                },
+            ),
+            user,
+        )
+        resp = upload_photo_selection(req)
+
+    assert resp.status_code == 200
+    payload = json.loads(resp.content)
+    returned_ids = [item["id"] for item in payload["albums"]]
+    assert curated.id in returned_ids
+    assert auto_album.id not in returned_ids

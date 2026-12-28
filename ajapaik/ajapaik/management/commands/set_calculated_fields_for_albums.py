@@ -1,4 +1,4 @@
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 
 from ajapaik.ajapaik.models import Album
 
@@ -17,12 +17,17 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         album_id = options.get("album_id")
-        if album_id:
-            album = Album.objects.get(pk=album_id)
+        if album_id is not None:
+            try:
+                album = Album.objects.get(pk=album_id)
+            except Album.DoesNotExist as exc:
+                raise CommandError(f"Album {album_id} does not exist") from exc
             album.set_calculated_fields()
             album.save()
-            print(f"Updated album {album_id}: {album.photo_count_with_subalbums} photos")
+            self.stdout.write(
+                f"Updated album {album_id}: {album.photo_count_with_subalbums} photos"
+            )
         else:
-            for album in Album.objects.all():
+            for album in Album.objects.all().iterator():
                 album.set_calculated_fields()
                 album.save()

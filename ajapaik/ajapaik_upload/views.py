@@ -44,7 +44,8 @@ def user_upload(request):
                 )
                 for album in target_albums
             ]
-            AlbumPhoto.objects.bulk_create(album_photos)
+            if album_photos:
+                AlbumPhoto.objects.bulk_create(album_photos)
 
             for album in target_albums:
                 album.set_calculated_fields()

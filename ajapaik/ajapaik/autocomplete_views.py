@@ -1,6 +1,7 @@
 from dal import autocomplete
 from django.db.models import Q
 from django.http.response import HttpResponse
+from django.utils.html import escape
 from django.utils.translation import gettext as _
 from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
@@ -419,13 +420,16 @@ class ParentAlbumAutocomplete(APIView):
                 | Q(name_lt__icontains=q)
             )
 
-        result = (
-            """<span class="block"><em>""" + _("No album found") + """</em></span>"""
-        )
-        if qs.exists():
-            result = ""
-            for q in qs[:50]:
-                result += f"<span data-value={q.id!s}>{q.name}</span>"
+        albums = list(qs[:50])
+        if albums:
+            result = "".join(
+                f"<span data-value={album.id!s}>{escape(album.name)}</span>"
+                for album in albums
+            )
+        else:
+            result = (
+                """<span class="block"><em>""" + _("No album found") + """</em></span>"""
+            )
         return HttpResponse(result, status=200)
 
 
