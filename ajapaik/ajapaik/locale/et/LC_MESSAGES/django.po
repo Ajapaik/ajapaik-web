@@ -2782,4 +2782,7 @@ msgstr "Piltide kaardistamiseks logi sisse"
 msgid "Log in to view the map"
 msgstr "Kaardi vaatamiseks logi sisse"
 
+msgid "Log in to contribute"
+msgstr "Kaasa aitamiseks logi sisse"
+
 

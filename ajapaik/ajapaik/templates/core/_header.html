@@ -150,7 +150,13 @@
          aria-hidden="true"
          data-title-default="{% trans 'Log in to save your score' %}"
          data-title-geotag="{% trans 'Log in to geotag pictures' %}"
-         data-title-map="{% trans 'Log in to view the map' %}">
+         data-title-map="{% trans 'Log in to view the map' %}"
+         data-title-add-dating="{% trans 'Log in to add a dating to a photo' %}"
+         data-title-rephoto_upload="{% trans 'Log in to upload rephoto' %}"
+         data-title-transcribe="{% trans 'Log in to transcribe the text on the photo' %}"
+         data-title-add-photos="{% trans 'Log in to add pictures to an album' %}"
+         data-title-comment="{% trans 'Log in to add a comment' %}"
+         data-title-contribute="{% trans 'Log in to contribute' %}">
         {% include "authentication/_login_modal_content.html" with type="leaderboard" id_suffix="-modal" %}
     </div>
 {% endif %}

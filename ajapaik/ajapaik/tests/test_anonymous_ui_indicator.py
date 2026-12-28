@@ -83,6 +83,7 @@ def test_core_js_registers_session_tracking_and_global_401_handlers():
 
     assert "ajp_was_logged_in" in core_js
     assert "ajp_session_banner_dismissed" in core_js
+    assert "window.openAuthModal" in core_js
     assert "window.handleAuthRequired" in core_js
     assert "window.requireAuthForUrl" in core_js
     assert "#ajp-auth-prompt-modal" in core_js
@@ -173,9 +174,39 @@ def test_styles_define_login_button_and_session_banner_rules():
     assert "prefers-reduced-motion" in css
 
 
+def test_all_contributing_triggers_and_modals_use_unified_auth_modal():
+    toolbox_html = (APP_ROOT / "templates" / "_toolbox.html").read_text(
+        encoding="utf-8"
+    )
+    transcriber_html = (
+        APP_ROOT / "templates" / "transcriber" / "_transcriber.html"
+    ).read_text(encoding="utf-8")
+    rephoto_modal_html = (
+        APP_ROOT / "templates" / "rephoto_upload" / "_rephoto_upload_modal_content.html"
+    ).read_text(encoding="utf-8")
+    frontpage_html = (
+        APP_ROOT / "templates" / "common" / "frontpage.html"
+    ).read_text(encoding="utf-8")
+    tagger_js = (
+        APP_ROOT / "static" / "js" / "annotations" / "annotation.tagger.js"
+    ).read_text(encoding="utf-8")
+
+    assert "window.openAuthModal('contribute')" in toolbox_html
+    assert "window.openAuthModal('add-dating')" in toolbox_html
+    assert "window.openAuthModal('rephoto_upload')" in toolbox_html
+    assert "{% if datings_count %}{{ datings_count }}{% endif %}" in toolbox_html
+    assert "window.openAuthModal('transcribe')" in transcriber_html
+    assert "window.openAuthModal('contribute')" in tagger_js
+    assert 'include "authentication/_login_modal_content.html"' in rephoto_modal_html
+    assert 'include "authentication/_login_modal_content.html"' in frontpage_html
+
+
 def test_estonian_translation_present_for_session_expired_banner():
     po_text = (
         APP_ROOT / "locale" / "et" / "LC_MESSAGES" / "django.po"
+    ).read_text(encoding="utf-8")
+    po_js_text = (
+        APP_ROOT / "locale" / "et" / "LC_MESSAGES" / "djangojs.po"
     ).read_text(encoding="utf-8")
 
     assert (
@@ -190,4 +221,7 @@ def test_estonian_translation_present_for_session_expired_banner():
     assert 'msgstr "Piltide kaardistamiseks logi sisse"' in po_text
     assert 'msgid "Log in to view the map"' in po_text
     assert 'msgstr "Kaardi vaatamiseks logi sisse"' in po_text
+    assert 'msgid "Log in to contribute"' in po_text
+    assert 'msgstr "Kaasa aitamiseks logi sisse"' in po_text
     assert 'msgid "Password"\nmsgstr "Parool"' in po_text
+    assert 'msgid "Log in"\nmsgstr "Logi sisse"' in po_js_text

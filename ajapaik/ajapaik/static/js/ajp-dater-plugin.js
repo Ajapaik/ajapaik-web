@@ -640,15 +640,22 @@
                     false,
                 );
             });
+            const loginBtn = $(
+                '<button type="button" class="btn btn-sm ajp-login-submit-btn ajp-dater-login-btn"></button>',
+            ).text(gettext('Log in'));
             that.$UI
                 .find('#ajp-dater-anonymous-user-card')
                 .find('div')
-                .html(gettext('You\'re anonymous'));
+                .empty()
+                .append(loginBtn);
             that.$UI
                 .find('#ajp-dater-anonymous-user-card')
-                .find('span')
-                .click(function() {
-                    window.openLoginModal('add-dating');
+                .on('click', 'span, .ajp-dater-login-btn', function() {
+                    if (window.openAuthModal) {
+                        window.openAuthModal('add-dating');
+                    } else {
+                        window.openLoginModal('add-dating');
+                    }
                 });
             that.$UI.find('#ajp-dater-open-tutorial-button').click(function() {
                 that.$UI.find('#ajp-dater-tutorial-card').show();
@@ -666,6 +673,14 @@
                 );
             });
             window.confirmDating = function(id) {
+                if (!userIsSocialConnected) {
+                    if (window.openAuthModal) {
+                        window.openAuthModal('add-dating');
+                    } else {
+                        window.openLoginModal('add-dating');
+                    }
+                    return;
+                }
                 if (typeof window.reportDaterConfirmSubmit === 'function') {
                     window.reportDaterConfirmSubmit();
                 }
@@ -705,8 +720,19 @@
             that.$UI.find('#ajp-dater-feedback-card').hide();
             if (userIsSocialConnected) {
                 loginDiv.addClass('d-none');
+                that.$UI.find('#ajp-dater-form').show();
+                if (docCookies.getItem('ajapaik_closed_dater_instructions') !== 'true') {
+                    that.$UI.find('#ajp-dater-tutorial-card').show();
+                    that.$UI.find('#ajp-dater-open-tutorial-button').hide();
+                } else {
+                    that.$UI.find('#ajp-dater-tutorial-card').hide();
+                    that.$UI.find('#ajp-dater-open-tutorial-button').show();
+                }
             } else {
                 loginDiv.removeClass('d-none');
+                that.$UI.find('#ajp-dater-form').hide();
+                that.$UI.find('#ajp-dater-tutorial-card').hide();
+                that.$UI.find('#ajp-dater-open-tutorial-button').hide();
             }
             if (state.previousDatings.length > 0) {
                 that.buildPreviousDatingsDiv(state.previousDatings);
@@ -714,9 +740,11 @@
             } else {
                 previousDatings.hide();
             }
-            setTimeout(function() {
-                that.$UI.find('#ajp-dater-input').focus();
-            }, 0);
+            if (userIsSocialConnected) {
+                setTimeout(function() {
+                    that.$UI.find('#ajp-dater-input').focus();
+                }, 0);
+            }
         },
     };
     $.fn.AjapaikDater = function(options) {

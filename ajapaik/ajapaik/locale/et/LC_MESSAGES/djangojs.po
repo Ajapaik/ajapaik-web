@@ -1213,3 +1213,6 @@ msgstr "Vaata Wikidata objekti"
 msgid "Rephotograph nearby"
 msgstr "Ülepildistamine minu lähedal"
 
+msgid "Log in"
+msgstr "Logi sisse"
+

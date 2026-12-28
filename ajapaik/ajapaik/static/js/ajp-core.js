@@ -98,7 +98,7 @@ $('.ajp-navbar').autoHidingNavbar();
     function safeStorageGet(storage, key) {
         try {
             return storage.getItem(key);
-        } catch (err) {
+        } catch {
             // Storage may be unavailable in private browsing or restricted contexts.
             return null;
         }
@@ -108,7 +108,7 @@ $('.ajp-navbar').autoHidingNavbar();
         try {
             storage.setItem(key, value);
             return true;
-        } catch (err) {
+        } catch {
             // Storage may be unavailable in private browsing or restricted contexts.
             return false;
         }
@@ -118,7 +118,7 @@ $('.ajp-navbar').autoHidingNavbar();
         try {
             storage.removeItem(key);
             return true;
-        } catch (err) {
+        } catch {
             // Storage may be unavailable in private browsing or restricted contexts.
             return false;
         }
@@ -147,12 +147,17 @@ $('.ajp-navbar').autoHidingNavbar();
     function updateAuthModalTarget(authModal, loginType, nextUrl) {
         const heading = authModal.find('.ajp-login-heading');
         if (heading.length) {
-            let titleKey = 'title-default';
-            if (loginType === 'geotag') {
-                titleKey = 'title-geotag';
-            } else if (loginType === 'map') {
-                titleKey = 'title-map';
-            }
+            const titleKeyMap = {
+                geotag: 'title-geotag',
+                map: 'title-map',
+                'add-dating': 'title-add-dating',
+                rephoto_upload: 'title-rephoto_upload',
+                transcribe: 'title-transcribe',
+                'add-photos': 'title-add-photos',
+                comment: 'title-comment',
+                contribute: 'title-contribute',
+            };
+            const titleKey = titleKeyMap[loginType] || 'title-default';
             const titleText = authModal.data(titleKey);
             if (titleText) {
                 heading.text(titleText);
@@ -198,6 +203,13 @@ $('.ajp-navbar').autoHidingNavbar();
         window.location.assign('/accounts/login/');
     }
 
+    window.openAuthModal = function (loginType, nextUrl) {
+        $('#ajp-loading-overlay').hide();
+        if (!openAuthPromptModal(loginType, nextUrl)) {
+            openAuthFallback();
+        }
+    };
+
     window.handleAuthRequired = function (loginType, nextUrl) {
         const nowMs = Date.now();
         if (nowMs - lastAuthPromptAt < AUTH_PROMPT_THROTTLE_MS) {
@@ -207,11 +219,7 @@ $('.ajp-navbar').autoHidingNavbar();
             return;
         }
         lastAuthPromptAt = nowMs;
-        $('#ajp-loading-overlay').hide();
-
-        if (!openAuthPromptModal(loginType, nextUrl)) {
-            openAuthFallback();
-        }
+        window.openAuthModal(loginType, nextUrl);
     };
 
     window.requireAuthForUrl = function (targetUrl, loginType) {
@@ -223,7 +231,7 @@ $('.ajp-navbar').autoHidingNavbar();
             (typeof targetUrl === 'string' && targetUrl.startsWith('/map')
                 ? 'map'
                 : 'geotag');
-        window.handleAuthRequired(resolvedType, targetUrl);
+        window.openAuthModal(resolvedType, targetUrl);
         return false;
     };
 
@@ -262,7 +270,7 @@ $('.ajp-navbar').autoHidingNavbar();
             e.preventDefault();
             e.stopImmediatePropagation();
             const loginType = href.startsWith('/map') ? 'map' : 'geotag';
-            window.handleAuthRequired(loginType, href);
+            window.openAuthModal(loginType, href);
         },
     );
 
@@ -1240,8 +1248,8 @@ $('.ajp-navbar').autoHidingNavbar();
         'click',
         '#ajp-photo-selection-create-album-button,#ajp-add-to-album-button',
         function () {
-            if (!window.currentProfileEmail) {
-                window.openLoginModal('add-photos');
+            if (!isUserLoggedIn() || !window.currentProfileEmail) {
+                window.openAuthModal('add-photos');
                 return;
             }
             $('#ajp-choose-albums-modal').modal();
@@ -1824,7 +1832,13 @@ $('.ajp-navbar').autoHidingNavbar();
         }
     });
 
-    $(document).on('click', '.ajp-like-photo-overlay-button', function () {
+    $(document).on('click', '.ajp-like-photo-overlay-button', function (e) {
+        if (!isUserLoggedIn()) {
+            e.preventDefault();
+            e.stopPropagation();
+            window.openAuthModal('contribute');
+            return;
+        }
         const $this = $(this),
             photoId = $this.data('id') || window.currentlyOpenPhotoId,
             $favoriteIcon = $this.find('#favorite-icon, .material-icons'),

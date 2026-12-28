@@ -2926,7 +2926,8 @@ iframe[title*="chat" i][src*="tawk.to"],
 
 /* Monochrome login card & modal */
 .ajp-auth-modal,
-#ajp-login-modal {
+#ajp-login-modal,
+#ajp-rephoto-upload-modal {
     z-index: 1065;
     background-color: rgba(0, 0, 0, 0.55);
 }
@@ -2954,6 +2955,8 @@ iframe[title*="chat" i][src*="tawk.to"],
 }
 
 .ajp-login-card {
+    max-width: 380px;
+    margin: 0 auto;
     padding-top: 10px;
 }
 
@@ -3062,6 +3065,15 @@ iframe[title*="chat" i][src*="tawk.to"],
 
 .ajp-login-register-link:hover {
     color: #111111;
+}
+
+#ajp-dater-anonymous-user-card > span {
+    display: none;
+}
+
+.ajp-dater-login-btn {
+    padding: 4px 14px;
+    height: auto;
 }
 
 @media (min-width: 993px) {
