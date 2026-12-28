@@ -21,7 +21,15 @@ function getSuccessHandler(successText, onSuccess) {
 }
 
 function getFailureHandler(failureText, onFailure) {
-  return getEventHandler(failureText, 'danger', onFailure);
+  return function (response) {
+    if (failureText && (!response || response.status !== 401)) {
+      $.notify(gettext(failureText), { type: 'danger' });
+    }
+
+    if (onFailure) {
+      onFailure(response);
+    }
+  };
 }
 
 function getRequest(

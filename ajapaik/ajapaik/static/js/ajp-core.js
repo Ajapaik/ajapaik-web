@@ -90,7 +90,155 @@ $('.ajp-navbar').autoHidingNavbar();
         window.closeDonationBanner();
     });
 
+    const SESSION_LOGGED_IN_KEY = 'ajp_was_logged_in';
+    const SESSION_BANNER_DISMISSED_KEY = 'ajp_session_banner_dismissed';
+    const AUTH_PROMPT_THROTTLE_MS = 1500;
+    let lastAuthPromptAt = 0;
+
+    function safeStorageGet(storage, key) {
+        try {
+            return storage.getItem(key);
+        } catch (err) {
+            return null;
+        }
+    }
+
+    function safeStorageSet(storage, key, value) {
+        try {
+            storage.setItem(key, value);
+            return true;
+        } catch (err) {
+            return false;
+        }
+    }
+
+    function safeStorageRemove(storage, key) {
+        try {
+            storage.removeItem(key);
+            return true;
+        } catch (err) {
+            return false;
+        }
+    }
+
+    function clearWasLoggedInMarker() {
+        safeStorageRemove(window.localStorage, SESSION_LOGGED_IN_KEY);
+        safeStorageRemove(window.sessionStorage, SESSION_BANNER_DISMISSED_KEY);
+    }
+
+    function openLoginModalDirect(loginType) {
+        const loginModal = $('#ajp-login-modal');
+        if (!loginModal.length || !window.loginModalUrl) {
+            return false;
+        }
+        if (typeof window.openLoginModal === 'function') {
+            window.openLoginModal(loginType || 'leaderboard');
+            return true;
+        }
+        $.ajax({
+            cache: false,
+            url: window.loginModalUrl,
+            data: { type: loginType || 'leaderboard' },
+            success: function (result) {
+                loginModal.data('bs.modal', null);
+                loginModal.html(result).modal();
+            },
+        });
+        return true;
+    }
+
+    function getSafeLoginBaseUrl() {
+        const rawLoginUrl = $('#ajp-session-expired-banner').data('login-url');
+        if (typeof rawLoginUrl === 'string' && rawLoginUrl.startsWith('/') && !rawLoginUrl.startsWith('//')) {
+            return rawLoginUrl;
+        }
+        return '/accounts/login/';
+    }
+
+    function openAuthFallback() {
+        if ($('#ajp-header-profile').length > 0) {
+            const navbar = $('.ajp-navbar');
+            if (typeof navbar.autoHidingNavbar === 'function') {
+                navbar.autoHidingNavbar('show');
+            }
+            if (!scoreboardShown) {
+                showScoreboard();
+            }
+            return;
+        }
+        const nextPath = encodeURIComponent(
+            window.location.pathname + window.location.search,
+        );
+        window.location.href = getSafeLoginBaseUrl() + '?next=' + nextPath;
+    }
+
+    window.handleAuthRequired = function (loginType) {
+        const nowMs = Date.now();
+        if (nowMs - lastAuthPromptAt < AUTH_PROMPT_THROTTLE_MS) {
+            return;
+        }
+        if ($('#ajp-login-modal').hasClass('show')) {
+            return;
+        }
+        lastAuthPromptAt = nowMs;
+        $('#ajp-loading-overlay').hide();
+
+        if (!openLoginModalDirect(loginType)) {
+            openAuthFallback();
+        }
+    };
+
+    function initSessionStatusUi() {
+        const isLoggedIn =
+            typeof userIsSocialConnected !== 'undefined' &&
+            userIsSocialConnected === true;
+        if (isLoggedIn) {
+            safeStorageSet(window.localStorage, SESSION_LOGGED_IN_KEY, '1');
+            safeStorageRemove(window.sessionStorage, SESSION_BANNER_DISMISSED_KEY);
+            return;
+        }
+
+        const wasLoggedIn =
+            safeStorageGet(window.localStorage, SESSION_LOGGED_IN_KEY) === '1';
+        const isDismissed =
+            safeStorageGet(window.sessionStorage, SESSION_BANNER_DISMISSED_KEY) === '1';
+        if (wasLoggedIn && !isDismissed) {
+            $('#ajp-session-expired-banner').removeClass('d-none');
+        }
+    }
+
+    $(initSessionStatusUi);
+
+    $(document).on('click', '#ajp-session-expired-login-btn', function (e) {
+        e.preventDefault();
+        window.handleAuthRequired('leaderboard');
+    });
+
+    $(document).on('click', '#ajp-session-expired-dismiss-btn', function (e) {
+        e.preventDefault();
+        safeStorageSet(window.sessionStorage, SESSION_BANNER_DISMISSED_KEY, '1');
+        $('#ajp-session-expired-banner').addClass('d-none');
+    });
+
+    $(document).on('submit', '#ajp-header-logout-form, form[action*="logout"]', function () {
+        clearWasLoggedInMarker();
+    });
+
+    $(document).on('click', 'a[href*="logout"]', function () {
+        clearWasLoggedInMarker();
+    });
+
+    $(document).ajaxError(function (_event, jqXHR) {
+        if (jqXHR && jqXHR.status === 401) {
+            window.handleAuthRequired();
+        }
+    });
+
     window.handleErrors = async function (response) {
+        if (response.status === 401) {
+            window.handleAuthRequired();
+            throw new Error('Authentication required');
+        }
         const data = await response.json();
         if (data.error) {
             throw data.error;
@@ -349,11 +497,13 @@ $('.ajp-navbar').autoHidingNavbar();
 
     showScoreboard = function () {
         $('.ajp-navbar').find('.score-container').slideDown();
+        $('#ajp-header-profile').attr('aria-expanded', 'true');
         scoreboardShown = true;
     };
 
     hideScoreboard = function () {
         $('.ajp-navbar').find('.score-container').slideUp();
+        $('#ajp-header-profile').attr('aria-expanded', 'false');
         scoreboardShown = false;
     };
 
