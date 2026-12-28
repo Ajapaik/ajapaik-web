@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from ajapaik.ajapaik.decorators import _is_registered_user
 from ajapaik.ajapaik.models import Album, AlbumPhoto, Licence, Photo
 from ajapaik.ajapaik_upload.forms import (
     UserPhotoUploadAddAlbumForm,
@@ -18,6 +19,8 @@ def user_upload(request):
     }
 
     if request.method == "POST":
+        if not _is_registered_user(request.user):
+            return redirect(f"{settings.LOGIN_URL}?next={request.get_full_path()}")
         form = UserPhotoUploadForm(request.POST, request.FILES)
         albums = request.POST.getlist("albums")
         profile = request.get_user().profile
@@ -77,6 +80,8 @@ def user_upload_add_album(request):
     profile = request.get_user().profile
 
     if request.method == "POST":
+        if not _is_registered_user(request.user):
+            return redirect(f"{settings.LOGIN_URL}?next={request.get_full_path()}")
         form = UserPhotoUploadAddAlbumForm(request.POST, profile=profile)
 
         if form.is_valid():

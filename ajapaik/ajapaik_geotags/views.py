@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import ensure_csrf_cookie
 
+from ajapaik.ajapaik.decorators import registered_api_login_required
 from ajapaik.ajapaik.forms import (
     AlbumSelectionForm,
     AreaSelectionForm,
@@ -34,6 +35,7 @@ from ajapaik.ajapaik.views import _get_album_choices
 from ajapaik.utils import angle_diff, distance_in_meters, suggest_photo_edit
 
 
+@registered_api_login_required
 def geotag_add(request):
     submit_geotag_form = SubmitGeotagForm(request.POST)
     profile = request.get_user().profile
@@ -189,6 +191,7 @@ def geotag_add(request):
     return HttpResponse(json.dumps(context), content_type="application/json")
 
 
+@registered_api_login_required
 def geotag_confirm(request):
     form = ConfirmGeotagForm(request.POST)
     profile = request.get_user().profile
@@ -246,6 +249,7 @@ def geotag_confirm(request):
     return HttpResponse(json.dumps(context), content_type="application/json")
 
 
+@registered_api_login_required
 def difficulty_feedback(request):
     user_profile = request.get_user().profile
     # FIXME: Form, better error handling
