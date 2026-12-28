@@ -117,11 +117,16 @@
             $('#ajp-photo-modal').modal('hide');
         };
         window.startSuggestionLocation = function () {
-            if (window.albumId) {
-                window.open('/geotag/?album=' + window.albumId + '&photo=' + window.currentlyOpenPhotoId, '_blank');
-            } else {
-                window.open('/geotag/?photo=' + window.currentlyOpenPhotoId, '_blank');
+            const targetUrl = window.albumId
+                ? '/geotag/?album=' + window.albumId + '&photo=' + window.currentlyOpenPhotoId
+                : '/geotag/?photo=' + window.currentlyOpenPhotoId;
+            if (
+                typeof window.requireAuthForUrl === 'function' &&
+                !window.requireAuthForUrl(targetUrl, 'geotag')
+            ) {
+                return;
             }
+            window.open(targetUrl, '_blank');
         };
         var input = document.getElementById('ajp-curator-add-area-name');
         if (input) {

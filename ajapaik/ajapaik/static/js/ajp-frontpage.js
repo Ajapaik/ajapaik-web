@@ -731,14 +731,16 @@
         };
         window.startSuggestionLocation = function (photoId) {
             let id = photoId ?? window.currentlySelectedPhotoId;
-            if (window.albumId) {
-                window.open(
-                    '/geotag/?album=' + window.albumId + '&photo=' + id,
-                    '_blank',
-                );
-            } else {
-                window.open('/geotag/?photo=' + id, '_blank');
+            const targetUrl = window.albumId
+                ? '/geotag/?album=' + window.albumId + '&photo=' + id
+                : '/geotag/?photo=' + id;
+            if (
+                typeof window.requireAuthForUrl === 'function' &&
+                !window.requireAuthForUrl(targetUrl, 'geotag')
+            ) {
+                return;
             }
+            window.open(targetUrl, '_blank');
         };
         window.stopSuggestionLocation = function () {
             $('#ajp-geotagging-container').hide();
@@ -995,12 +997,26 @@
         $(document).on('click', '.ajp-album-selection-map-button', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            window.location.href = $(this).attr('data-href');
+            const targetUrl = $(this).attr('data-href');
+            if (
+                typeof window.requireAuthForUrl === 'function' &&
+                !window.requireAuthForUrl(targetUrl, 'map')
+            ) {
+                return;
+            }
+            window.location.href = targetUrl;
         });
         $(document).on('click', '.ajp-album-selection-game-button', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            window.location.href = $(this).attr('data-href');
+            const targetUrl = $(this).attr('data-href');
+            if (
+                typeof window.requireAuthForUrl === 'function' &&
+                !window.requireAuthForUrl(targetUrl, 'geotag')
+            ) {
+                return;
+            }
+            window.location.href = targetUrl;
         });
         $('#ajp-mode-select')
             .find('a')

@@ -2947,3 +2947,8 @@ iframe[title*="chat" i][src*="tawk.to"],
         transition: none;
     }
 }
+
+#ajp-login-modal {
+    z-index: 1065;
+    background-color: rgba(0, 0, 0, 0.55);
+}

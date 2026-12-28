@@ -2776,4 +2776,10 @@ msgstr "Pildista üle"
 msgid "You are no longer logged in. Log in to save your contributions."
 msgstr "Sa ei ole enam sisse logitud. Kaastööde salvestamiseks logi sisse."
 
+msgid "Log in to geotag pictures"
+msgstr "Piltide kaardistamiseks logi sisse"
+
+msgid "Log in to view the map"
+msgstr "Kaardi vaatamiseks logi sisse"
+
 

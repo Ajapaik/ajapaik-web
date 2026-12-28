@@ -126,22 +126,45 @@ $('.ajp-navbar').autoHidingNavbar();
         safeStorageRemove(window.sessionStorage, SESSION_BANNER_DISMISSED_KEY);
     }
 
-    function openLoginModalDirect(loginType) {
-        const loginModal = $('#ajp-login-modal');
-        if (!loginModal.length || !window.loginModalUrl) {
+    function isUserLoggedIn() {
+        return (
+            typeof userIsSocialConnected !== 'undefined' &&
+            userIsSocialConnected === true
+        );
+    }
+
+    function ensureLoginModalElement() {
+        let loginModal = $('#ajp-login-modal');
+        if (!loginModal.length) {
+            loginModal = $(
+                '<div class="modal fade" id="ajp-login-modal" tabindex="-1" role="dialog" aria-hidden="true"></div>',
+            );
+            loginModal.on('hidden.bs.modal', function () {
+                if ($('.modal:visible').length) {
+                    $('body').addClass('modal-open');
+                }
+            });
+            $('body').append(loginModal);
+        }
+        return loginModal;
+    }
+
+    function openLoginModalDirect(loginType, nextUrl) {
+        if (!window.loginModalUrl) {
             return false;
         }
-        if (typeof window.openLoginModal === 'function') {
-            window.openLoginModal(loginType || 'leaderboard');
-            return true;
+        const loginModal = ensureLoginModalElement();
+        const requestData = { type: loginType || 'leaderboard' };
+        if (nextUrl) {
+            requestData.next = nextUrl;
         }
         $.ajax({
             cache: false,
             url: window.loginModalUrl,
-            data: { type: loginType || 'leaderboard' },
+            data: requestData,
             success: function (result) {
                 loginModal.data('bs.modal', null);
-                loginModal.html(result).modal();
+                loginModal.html(result).modal('show');
             },
         });
         return true;
@@ -155,7 +178,7 @@ $('.ajp-navbar').autoHidingNavbar();
         return '/accounts/login/';
     }
 
-    function openAuthFallback() {
+    function openAuthFallback(nextUrl) {
         if ($('#ajp-header-profile').length > 0) {
             const navbar = $('.ajp-navbar');
             if (typeof navbar.autoHidingNavbar === 'function') {
@@ -166,13 +189,15 @@ $('.ajp-navbar').autoHidingNavbar();
             }
             return;
         }
-        const nextPath = encodeURIComponent(
-            window.location.pathname + window.location.search,
-        );
+        const targetNext =
+            typeof nextUrl === 'string' && nextUrl.startsWith('/') && !nextUrl.startsWith('//')
+                ? nextUrl
+                : window.location.pathname + window.location.search;
+        const nextPath = encodeURIComponent(targetNext);
         window.location.href = getSafeLoginBaseUrl() + '?next=' + nextPath;
     }
 
-    window.handleAuthRequired = function (loginType) {
+    window.handleAuthRequired = function (loginType, nextUrl) {
         const nowMs = Date.now();
         if (nowMs - lastAuthPromptAt < AUTH_PROMPT_THROTTLE_MS) {
             return;
@@ -183,16 +208,26 @@ $('.ajp-navbar').autoHidingNavbar();
         lastAuthPromptAt = nowMs;
         $('#ajp-loading-overlay').hide();
 
-        if (!openLoginModalDirect(loginType)) {
-            openAuthFallback();
+        if (!openLoginModalDirect(loginType, nextUrl)) {
+            openAuthFallback(nextUrl);
         }
     };
 
+    window.requireAuthForUrl = function (targetUrl, loginType) {
+        if (isUserLoggedIn()) {
+            return true;
+        }
+        const resolvedType =
+            loginType ||
+            (typeof targetUrl === 'string' && targetUrl.startsWith('/map')
+                ? 'map'
+                : 'geotag');
+        window.handleAuthRequired(resolvedType, targetUrl);
+        return false;
+    };
+
     function initSessionStatusUi() {
-        const isLoggedIn =
-            typeof userIsSocialConnected !== 'undefined' &&
-            userIsSocialConnected === true;
-        if (isLoggedIn) {
+        if (isUserLoggedIn()) {
             safeStorageSet(window.localStorage, SESSION_LOGGED_IN_KEY, '1');
             safeStorageRemove(window.sessionStorage, SESSION_BANNER_DISMISSED_KEY);
             return;
@@ -208,6 +243,27 @@ $('.ajp-navbar').autoHidingNavbar();
     }
 
     $(initSessionStatusUi);
+
+    $(document).on(
+        'click',
+        'a[href^="/geotag"], a[href^="/game"], a[href^="/map"]',
+        function (e) {
+            if (isUserLoggedIn()) {
+                return;
+            }
+            if (this.id === 'ajp-header-map' && window.isSelection) {
+                return;
+            }
+            const href = $(this).attr('href');
+            if (!href) {
+                return;
+            }
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            const loginType = href.startsWith('/map') ? 'map' : 'geotag';
+            window.handleAuthRequired(loginType, href);
+        },
+    );
 
     $(document).on('click', '#ajp-session-expired-login-btn', function (e) {
         e.preventDefault();
@@ -711,10 +767,17 @@ $('.ajp-navbar').autoHidingNavbar();
         if (window.isSelection) {
             window.history.go(-1);
         } else {
+            let targetMapUrl = '/map/';
             if (window.albumId) {
-                window.location.href = '/map?album=' + window.albumId;
+                targetMapUrl = '/map?album=' + window.albumId;
             } else if (window.photoId) {
-                window.location.href = '/map/photo/' + window.photoId;
+                targetMapUrl = '/map/photo/' + window.photoId;
+            }
+            if (!window.requireAuthForUrl(targetMapUrl, 'map')) {
+                return;
+            }
+            if (window.albumId || window.photoId) {
+                window.location.href = targetMapUrl;
             } else {
                 window.clickedMapButton = true;
                 if (window.navigator.geolocation) {

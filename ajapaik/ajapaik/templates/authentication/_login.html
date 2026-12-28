@@ -5,6 +5,10 @@
 <div><b>
     {% if type == "leaderboard" %}
         {% trans "Log in to save your score" %}
+    {% elif type == "geotag" %}
+        {% trans "Log in to geotag pictures" %}
+    {% elif type == "map" %}
+        {% trans "Log in to view the map" %}
     {% elif type == "comment" %}
         {% trans "Log in to add a comment" %}
     {% elif type == "add-photos" %}

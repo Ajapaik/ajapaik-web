@@ -6,6 +6,8 @@ from django.contrib.auth.models import AnonymousUser
 from django.template.loader import render_to_string
 from django.test.client import RequestFactory
 
+from ajapaik.ajapaik_auth.views import login_modal
+
 APP_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -78,6 +80,8 @@ def test_core_js_registers_session_tracking_and_global_401_handlers():
     assert "ajp_was_logged_in" in core_js
     assert "ajp_session_banner_dismissed" in core_js
     assert "window.handleAuthRequired" in core_js
+    assert "window.requireAuthForUrl" in core_js
+    assert 'a[href^="/geotag"]' in core_js
     assert "$(document).ajaxError" in core_js
     assert "jqXHR.status === 401" in core_js
     assert "response.status === 401" in core_js
@@ -85,6 +89,62 @@ def test_core_js_registers_session_tracking_and_global_401_handlers():
     assert "#ajp-session-expired-banner" in core_js
     assert "#ajp-session-expired-login-btn" in core_js
     assert "#ajp-session-expired-dismiss-btn" in core_js
+
+
+def test_login_modal_accepts_safe_relative_next_and_renders_geotag_prompt(monkeypatch):
+    monkeypatch.setattr(
+        ProviderLoginURLNode,
+        "render",
+        lambda self, context: "/accounts/login/",
+    )
+    rf = RequestFactory()
+    request = rf.get(
+        "/login-modal/",
+        {"type": "geotag", "next": "/geotag/?photo=42"},
+        HTTP_REFERER="/",
+    )
+    request.user = AnonymousUser()
+    response = login_modal(request)
+    html = response.content.decode("utf-8")
+
+    assert response.status_code == 200
+    assert "Log in to geotag pictures" in html
+    assert 'value="/geotag/?photo=42"' in html
+    assert 'data-dismiss="modal"' in html
+
+
+def test_login_modal_rejects_external_next_url(monkeypatch):
+    monkeypatch.setattr(
+        ProviderLoginURLNode,
+        "render",
+        lambda self, context: "/accounts/login/",
+    )
+    rf = RequestFactory()
+    request = rf.get(
+        "/login-modal/",
+        {"type": "map", "next": "https://evil.example/phish"},
+        HTTP_REFERER="/?album=7",
+    )
+    request.user = AnonymousUser()
+    response = login_modal(request)
+    html = response.content.decode("utf-8")
+
+    assert response.status_code == 200
+    assert "Log in to view the map" in html
+    assert "evil.example" not in html
+    assert 'value="/?album=7"' in html
+
+
+def test_frontpage_and_selection_guard_geotag_launch_for_anonymous_users():
+    frontpage_js = (APP_ROOT / "static" / "js" / "ajp-frontpage.js").read_text(
+        encoding="utf-8"
+    )
+    selection_js = (APP_ROOT / "static" / "js" / "ajp-selection.js").read_text(
+        encoding="utf-8"
+    )
+
+    assert "window.requireAuthForUrl" in frontpage_js
+    assert "window.requireAuthForUrl" in selection_js
 
 
 def test_request_utils_suppresses_generic_toast_on_401():
@@ -101,6 +161,7 @@ def test_styles_define_login_button_and_session_banner_rules():
     assert ".ajp-header-login-btn" in css
     assert ".ajp-header-logged-in-dot" in css
     assert "#ajp-session-expired-banner" in css
+    assert "#ajp-login-modal" in css
     assert "prefers-reduced-motion" in css
 
 
@@ -117,3 +178,7 @@ def test_estonian_translation_present_for_session_expired_banner():
         'msgstr "Sa ei ole enam sisse logitud. Kaastööde salvestamiseks logi sisse."'
         in po_text
     )
+    assert 'msgid "Log in to geotag pictures"' in po_text
+    assert 'msgstr "Piltide kaardistamiseks logi sisse"' in po_text
+    assert 'msgid "Log in to view the map"' in po_text
+    assert 'msgstr "Kaardi vaatamiseks logi sisse"' in po_text
