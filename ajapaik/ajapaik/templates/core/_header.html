@@ -81,23 +81,23 @@
                     </svg>
                 </a>
                 {% if request.user.profile.is_legit %}
-                    <a role="button" href="#"
-                       title="{% trans 'You are logged in as' %} {{ request.user.profile.get_display_name }}"
-                       aria-label="{% trans 'Profile and leaderboard' %} - {% trans 'You are logged in as' %} {{ request.user.profile.get_display_name }}"
-                       aria-expanded="false"
-                       id="ajp-header-profile" class="ajp-no-background ajp-header-profile-logged-in">
+                    <button type="button"
+                            title="{% trans 'You are logged in as' %} {{ request.user.profile.get_display_name }}"
+                            aria-label="{% trans 'Profile and leaderboard' %} - {% trans 'You are logged in as' %} {{ request.user.profile.get_display_name }}"
+                            aria-expanded="false"
+                            id="ajp-header-profile" class="ajp-header-profile-logged-in">
                         <span aria-hidden="true" class="ajp-icon-36 material-icons notranslate ajp-gray-button ajp-text-white">account_circle</span>
                         <span aria-hidden="true" class="ajp-header-logged-in-dot"></span>
-                    </a>
+                    </button>
                 {% else %}
-                    <a role="button" href="#"
-                       title="{% trans 'Log in' %} - {% trans 'Profile and leaderboard' %}"
-                       aria-label="{% trans 'Log in' %}"
-                       aria-expanded="false"
-                       id="ajp-header-profile" class="ajp-header-login-btn">
+                    <button type="button"
+                            title="{% trans 'Log in' %} - {% trans 'Profile and leaderboard' %}"
+                            aria-label="{% trans 'Log in' %}"
+                            aria-expanded="false"
+                            id="ajp-header-profile" class="ajp-header-login-btn">
                         <span aria-hidden="true" class="material-icons notranslate ajp-header-login-icon">account_circle</span>
                         <span class="ajp-header-login-label">{% trans "Log in" %}</span>
-                    </a>
+                    </button>
                 {% endif %}
 
                 <div class="score-container">
@@ -129,12 +129,9 @@
         </div>
     {% if not request.user.profile.is_legit %}
         <div id="ajp-session-expired-banner"
-             class="d-none"
-             role="status"
-             aria-live="polite"
-             data-login-url="{% url 'account_login' %}">
+             class="d-none">
             <span aria-hidden="true" class="material-icons notranslate ajp-session-banner-icon">info</span>
-            <span class="ajp-session-banner-text">{% trans "You are no longer logged in. Log in to save your contributions." %}</span>
+            <output class="ajp-session-banner-text">{% trans "You are no longer logged in. Log in to save your contributions." %}</output>
             <div class="ajp-session-banner-actions">
                 <button type="button" id="ajp-session-expired-login-btn" class="btn btn-sm ajp-session-banner-login-btn">
                     {% trans "Log in" %}
@@ -146,6 +143,17 @@
         </div>
     {% endif %}
 </nav>
+{% if not request.user.profile.is_legit %}
+    <div class="modal fade ajp-auth-modal"
+         id="ajp-auth-prompt-modal"
+         tabindex="-1"
+         aria-hidden="true"
+         data-title-default="{% trans 'Log in to save your score' %}"
+         data-title-geotag="{% trans 'Log in to geotag pictures' %}"
+         data-title-map="{% trans 'Log in to view the map' %}">
+        {% include "authentication/_login_modal_content.html" with type="leaderboard" id_suffix="-modal" %}
+    </div>
+{% endif %}
 {% if is_curator %}
     {% include "curator/curator_search_controls.html" %}
 {% endif %}

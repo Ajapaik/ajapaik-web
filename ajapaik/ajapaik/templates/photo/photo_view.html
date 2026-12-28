@@ -364,7 +364,7 @@
         const albumId = $('#id_album').val(),
             gameURL = "{% url 'game' %}",
             targetUrl = gameURL + '?album=' + albumId;
-        if (typeof window.requireAuthForUrl === 'function' && !window.requireAuthForUrl(targetUrl, 'geotag')) {
+        if (window.requireAuthForUrl?.(targetUrl, 'geotag') === false) {
             return;
         }
         window.location.href = targetUrl;
@@ -373,7 +373,7 @@
         const albumId = $('#id_album').val(),
             mapURL = "{% url 'map' %}",
             targetUrl = mapURL + '?album=' + albumId;
-        if (typeof window.requireAuthForUrl === 'function' && !window.requireAuthForUrl(targetUrl, 'map')) {
+        if (window.requireAuthForUrl?.(targetUrl, 'map') === false) {
             return;
         }
         window.location.href = targetUrl;
@@ -413,7 +413,7 @@
         const targetUrl = window.albumId
             ? '/geotag/?album=' + window.albumId + '&photo=' + window.currentlyOpenPhotoId
             : '/geotag/?photo=' + window.currentlyOpenPhotoId;
-        if (typeof window.requireAuthForUrl === 'function' && !window.requireAuthForUrl(targetUrl, 'geotag')) {
+        if (window.requireAuthForUrl?.(targetUrl, 'geotag') === false) {
             return;
         }
         window.open(targetUrl, '_blank');

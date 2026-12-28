@@ -162,7 +162,7 @@ msgstr "Perekonnanimi"
 #: ajapaik/ajapaik/forms.py:27
 #: ajapaik/ajapaik/templates/authentication/_login.html:41
 msgid "Password"
-msgstr "Password"
+msgstr "Parool"
 
 #: ajapaik/ajapaik/forms.py:28
 msgid "Password confirmation"

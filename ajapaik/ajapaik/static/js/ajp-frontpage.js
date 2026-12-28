@@ -734,10 +734,7 @@
             const targetUrl = window.albumId
                 ? '/geotag/?album=' + window.albumId + '&photo=' + id
                 : '/geotag/?photo=' + id;
-            if (
-                typeof window.requireAuthForUrl === 'function' &&
-                !window.requireAuthForUrl(targetUrl, 'geotag')
-            ) {
+            if (window.requireAuthForUrl?.(targetUrl, 'geotag') === false) {
                 return;
             }
             window.open(targetUrl, '_blank');
@@ -998,10 +995,7 @@
             e.preventDefault();
             e.stopPropagation();
             const targetUrl = $(this).attr('data-href');
-            if (
-                typeof window.requireAuthForUrl === 'function' &&
-                !window.requireAuthForUrl(targetUrl, 'map')
-            ) {
+            if (window.requireAuthForUrl?.(targetUrl, 'map') === false) {
                 return;
             }
             window.location.href = targetUrl;
@@ -1010,10 +1004,7 @@
             e.preventDefault();
             e.stopPropagation();
             const targetUrl = $(this).attr('data-href');
-            if (
-                typeof window.requireAuthForUrl === 'function' &&
-                !window.requireAuthForUrl(targetUrl, 'geotag')
-            ) {
+            if (window.requireAuthForUrl?.(targetUrl, 'geotag') === false) {
                 return;
             }
             window.location.href = targetUrl;

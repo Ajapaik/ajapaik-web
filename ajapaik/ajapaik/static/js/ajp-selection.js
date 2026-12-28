@@ -120,10 +120,7 @@
             const targetUrl = window.albumId
                 ? '/geotag/?album=' + window.albumId + '&photo=' + window.currentlyOpenPhotoId
                 : '/geotag/?photo=' + window.currentlyOpenPhotoId;
-            if (
-                typeof window.requireAuthForUrl === 'function' &&
-                !window.requireAuthForUrl(targetUrl, 'geotag')
-            ) {
+            if (window.requireAuthForUrl?.(targetUrl, 'geotag') === false) {
                 return;
             }
             window.open(targetUrl, '_blank');

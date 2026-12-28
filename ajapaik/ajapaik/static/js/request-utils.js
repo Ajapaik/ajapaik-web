@@ -22,7 +22,7 @@ function getSuccessHandler(successText, onSuccess) {
 
 function getFailureHandler(failureText, onFailure) {
   return function (response) {
-    if (failureText && (!response || response.status !== 401)) {
+    if (failureText && response?.status !== 401) {
       $.notify(gettext(failureText), { type: 'danger' });
     }
 

@@ -34,6 +34,7 @@ def test_header_renders_clear_login_button_and_session_banner_for_anonymous_user
 ):
     html = _render_header(AnonymousUser(), monkeypatch=monkeypatch)
 
+    assert '<button type="button"' in html
     assert 'id="ajp-header-profile"' in html
     assert 'class="ajp-header-login-btn"' in html
     assert "ajp-header-login-label" in html
@@ -41,10 +42,11 @@ def test_header_renders_clear_login_button_and_session_banner_for_anonymous_user
     assert "ajp-header-logged-in-dot" not in html
     assert "ajp-header-logout-form" not in html
     assert 'id="ajp-session-expired-banner"' in html
-    assert 'role="status"' in html
-    assert 'aria-live="polite"' in html
+    assert '<output class="ajp-session-banner-text">' in html
     assert 'id="ajp-session-expired-login-btn"' in html
     assert 'id="ajp-session-expired-dismiss-btn"' in html
+    assert 'id="ajp-auth-prompt-modal"' in html
+    assert "ajp-social-login-btn" in html
 
 
 def test_header_renders_clear_login_button_for_non_legit_profile(monkeypatch):
@@ -57,6 +59,7 @@ def test_header_renders_clear_login_button_for_non_legit_profile(monkeypatch):
     assert "ajp-header-login-btn" in html
     assert "ajp-header-logged-in-dot" not in html
     assert 'id="ajp-session-expired-banner"' in html
+    assert 'id="ajp-auth-prompt-modal"' in html
 
 
 def test_header_renders_logged_in_indicator_and_logout_form_for_legit_user():
@@ -72,6 +75,7 @@ def test_header_renders_logged_in_indicator_and_logout_form_for_legit_user():
     assert 'id="ajp-header-logout-form"' in html
     assert "ajp-header-login-btn" not in html
     assert 'id="ajp-session-expired-banner"' not in html
+    assert 'id="ajp-auth-prompt-modal"' not in html
 
 
 def test_core_js_registers_session_tracking_and_global_401_handlers():
@@ -81,9 +85,10 @@ def test_core_js_registers_session_tracking_and_global_401_handlers():
     assert "ajp_session_banner_dismissed" in core_js
     assert "window.handleAuthRequired" in core_js
     assert "window.requireAuthForUrl" in core_js
+    assert "#ajp-auth-prompt-modal" in core_js
     assert 'a[href^="/geotag"]' in core_js
     assert "$(document).ajaxError" in core_js
-    assert "jqXHR.status === 401" in core_js
+    assert "jqXHR?.status === 401" in core_js
     assert "response.status === 401" in core_js
     assert "#ajp-header-logout-form" in core_js
     assert "#ajp-session-expired-banner" in core_js
@@ -111,6 +116,7 @@ def test_login_modal_accepts_safe_relative_next_and_renders_geotag_prompt(monkey
     assert "Log in to geotag pictures" in html
     assert 'value="/geotag/?photo=42"' in html
     assert 'data-dismiss="modal"' in html
+    assert "ajp-social-login-btn" in html
 
 
 def test_login_modal_rejects_external_next_url(monkeypatch):
@@ -152,7 +158,7 @@ def test_request_utils_suppresses_generic_toast_on_401():
         encoding="utf-8"
     )
 
-    assert "response.status !== 401" in request_utils_js
+    assert "response?.status !== 401" in request_utils_js
 
 
 def test_styles_define_login_button_and_session_banner_rules():
@@ -161,7 +167,8 @@ def test_styles_define_login_button_and_session_banner_rules():
     assert ".ajp-header-login-btn" in css
     assert ".ajp-header-logged-in-dot" in css
     assert "#ajp-session-expired-banner" in css
-    assert "#ajp-login-modal" in css
+    assert ".ajp-social-login-btn" in css
+    assert ".ajp-auth-modal" in css
     assert "prefers-reduced-motion" in css
 
 
@@ -182,3 +189,4 @@ def test_estonian_translation_present_for_session_expired_banner():
     assert 'msgstr "Piltide kaardistamiseks logi sisse"' in po_text
     assert 'msgid "Log in to view the map"' in po_text
     assert 'msgstr "Kaardi vaatamiseks logi sisse"' in po_text
+    assert 'msgid "Password"\nmsgstr "Parool"' in po_text

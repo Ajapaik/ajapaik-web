@@ -2798,6 +2798,10 @@ iframe[title*="chat" i][src*="tawk.to"],
     position: relative;
     display: inline-flex;
     align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
 }
 
 .ajp-header-logged-in-dot {
@@ -2808,7 +2812,7 @@ iframe[title*="chat" i][src*="tawk.to"],
     height: 10px;
     border-radius: 50%;
     background-color: #28a745;
-    border: 2px solid rgba(0, 0, 0, 0.85);
+    border: 2px solid #111111;
     pointer-events: none;
 }
 
@@ -2821,13 +2825,14 @@ iframe[title*="chat" i][src*="tawk.to"],
     margin: 1px 4px 0 2px;
     border: 1.5px solid #fca311;
     border-radius: 18px;
-    background-color: rgba(252, 163, 17, 0.22);
+    background-color: #2b2110;
     color: #ffffff !important;
     font-size: 13px;
     font-weight: 600;
     line-height: 1;
     text-decoration: none !important;
     white-space: nowrap;
+    cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease;
 }
 
@@ -2840,7 +2845,10 @@ iframe[title*="chat" i][src*="tawk.to"],
 .ajp-header-login-btn:focus-visible,
 .ajp-header-profile-logged-in:focus-visible,
 .ajp-session-banner-login-btn:focus-visible,
-.ajp-session-banner-close:focus-visible {
+.ajp-session-banner-close:focus-visible,
+.ajp-social-login-btn:focus-visible,
+.ajp-login-submit-btn:focus-visible,
+.ajp-login-register-link:focus-visible {
     outline: 2px solid #fca311;
     outline-offset: 2px;
 }
@@ -2875,6 +2883,7 @@ iframe[title*="chat" i][src*="tawk.to"],
 
 .ajp-session-banner-text {
     font-weight: 500;
+    margin: 0;
 }
 
 .ajp-session-banner-actions {
@@ -2915,6 +2924,139 @@ iframe[title*="chat" i][src*="tawk.to"],
     opacity: 1;
 }
 
+/* Monochrome login card & modal */
+.ajp-auth-modal,
+#ajp-login-modal {
+    z-index: 1065;
+    background-color: rgba(0, 0, 0, 0.55);
+}
+
+.ajp-login-modal-dialog {
+    max-width: 390px;
+    margin: 1.25rem auto;
+}
+
+.ajp-login-modal-content {
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+.ajp-login-modal-content .modal-body {
+    padding: 0 24px 24px;
+}
+
+.ajp-login-card {
+    padding-top: 10px;
+}
+
+.ajp-login-heading {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1c1d21;
+    margin: 0 0 14px;
+    line-height: 1.35;
+}
+
+.ajp-social-login-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ajp-social-login-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid #cfd4dc;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #1c1d21 !important;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ajp-social-login-btn:hover {
+    background-color: #f3f4f6;
+    border-color: #8c95a3;
+    color: #111111 !important;
+}
+
+.ajp-social-login-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: #1c1d21;
+}
+
+.ajp-login-divider {
+    border-top: 1px solid #e5e7eb;
+    margin: 14px 0;
+}
+
+.ajp-login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ajp-login-input {
+    height: 40px;
+    border: 1px solid #cfd4dc;
+    border-radius: 8px;
+    padding: 0 12px;
+    font-size: 14px;
+    color: #1c1d21;
+    background-color: #ffffff;
+}
+
+.ajp-login-input:focus {
+    border-color: #1c1d21;
+    box-shadow: 0 0 0 2px rgba(28, 29, 33, 0.12);
+}
+
+.ajp-login-submit-btn {
+    height: 40px;
+    margin-top: 2px;
+    border: 0;
+    border-radius: 8px;
+    background-color: #1c1d21;
+    color: #ffffff !important;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.ajp-login-submit-btn:hover {
+    background-color: #343a40;
+    color: #ffffff !important;
+}
+
+.ajp-login-register-row {
+    text-align: center;
+    margin-top: 4px;
+}
+
+.ajp-login-register-link {
+    font-size: 13px;
+    color: #374151;
+    text-decoration: underline;
+}
+
+.ajp-login-register-link:hover {
+    color: #111111;
+}
+
 @media (min-width: 993px) {
     #ajp-session-expired-banner {
         padding-left: 155px;
@@ -2943,12 +3085,9 @@ iframe[title*="chat" i][src*="tawk.to"],
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .ajp-header-login-btn {
+    .ajp-header-login-btn,
+    .ajp-social-login-btn,
+    .ajp-login-submit-btn {
         transition: none;
     }
-}
-
-#ajp-login-modal {
-    z-index: 1065;
-    background-color: rgba(0, 0, 0, 0.55);
 }
