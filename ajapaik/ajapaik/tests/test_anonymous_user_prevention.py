@@ -1,5 +1,6 @@
 from datetime import timedelta
 from io import StringIO
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -84,26 +85,45 @@ def test_is_registered_user_rules():
     assert _is_registered_user(None) is False
     assert _is_registered_user(AnonymousUser()) is False
 
-    inactive_shared = MagicMock(
+    inactive_shared = SimpleNamespace(
         is_authenticated=True,
         is_active=False,
+        is_staff=False,
+        is_superuser=False,
+        email="",
         username=get_shared_anonymous_username(),
     )
     assert _is_registered_user(inactive_shared) is False
 
-    inactive_real = MagicMock(
+    inactive_real = SimpleNamespace(
         is_authenticated=True,
         is_active=False,
+        is_staff=False,
+        is_superuser=False,
+        email="alice@example.com",
         username="alice",
     )
     assert _is_registered_user(inactive_real) is False
 
-    active_real = MagicMock(
+    active_real = SimpleNamespace(
         is_authenticated=True,
         is_active=True,
+        is_staff=False,
+        is_superuser=False,
+        email="alice@example.com",
         username="alice",
     )
     assert _is_registered_user(active_real) is True
+
+    active_underscore_with_email = SimpleNamespace(
+        is_authenticated=True,
+        is_active=True,
+        is_staff=False,
+        is_superuser=False,
+        email="legacy@example.com",
+        username="_legacy_real",
+    )
+    assert _is_registered_user(active_underscore_with_email) is True
 
 
 # ---------------------------------------------------------------------------

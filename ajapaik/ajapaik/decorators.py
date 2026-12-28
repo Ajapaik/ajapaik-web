@@ -23,6 +23,7 @@ def _is_registered_user(user):
     unauthenticated legacy views.
 
     Consider the user registered when:
+    - user is authenticated AND active AND (is_staff, is_superuser, or has an email), OR
     - user is authenticated AND active AND username does not start with '_', OR
     - user is authenticated AND active AND has any linked SocialAccount
       (defensive: in case a real historical user has a username starting with '_').
@@ -32,6 +33,13 @@ def _is_registered_user(user):
 
     if not getattr(user, "is_active", False):
         return False
+
+    if (
+        getattr(user, "is_staff", False)
+        or getattr(user, "is_superuser", False)
+        or getattr(user, "email", "")
+    ):
+        return True
 
     username = getattr(user, "username", "") or ""
     if username and not username.startswith("_"):
@@ -45,8 +53,8 @@ def _is_registered_user(user):
                 user_id=getattr(user, "id", None)
             ).exists()
         except Exception:
-            # If DB is not reachable for some reason, fall back to the strict rule
-            return False
+            # If DB is temporarily sluggish, do not kick out authenticated users
+            return True
 
     return False
 
