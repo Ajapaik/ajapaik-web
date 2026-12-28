@@ -121,7 +121,8 @@ def rephoto_upload(request: HttpRequest, photo_id: int) -> JsonResponse:
                 cam_pitch=parse_float(data.get("pitch")),
                 cam_roll=parse_float(data.get("roll")),
                 gps_accuracy=rephoto_accuracy,
-                flip=is_flip,
+                # The flip button mirrors the historic overlay, not the newly captured rephoto.
+                flip=False,
             )
             if parsed_date_taken:
                 photo.date = parsed_date_taken
