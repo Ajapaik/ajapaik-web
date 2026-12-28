@@ -2,9 +2,7 @@
 <div class="w-100">
     {% trans "You have" %}
 </div>
-<ul class="mb-0">
-    {% include "user/_user_stats_items.html" %}
-</ul>
+{% include "user/_user_stats_items.html" with list_class="mb-0" %}
 {% if user_points > 0 %}
     <div class="w-100">
         {% blocktrans count counter=user_points trimmed %}You have <b>{{ user_points }} point in total</b>{% plural %}You have

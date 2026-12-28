@@ -1,80 +1,88 @@
 {% load i18n %}
-{% if curated_pictures > 0 %}
-    <li>
-        {% blocktrans count counter=curated_pictures trimmed %}curated <b>{{ curated_pictures }}</b> picture{% plural %}
-            curated <b>{{ curated_pictures }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if geotagged_pictures > 0 %}
-    <li>
-        {% blocktrans count counter=geotagged_pictures trimmed %}suggested location for <b>{{ geotagged_pictures }}</b>
-            picture{% plural %}suggested locations for <b>{{ geotagged_pictures }}</b> picture{% endblocktrans %}
-    </li>
-{% endif %}
-{% if geotag_confirmations > 0 %}
-    <li>
-        {% blocktrans count counter=geotag_confirmations trimmed %}confirmed location for <b>{{ geotag_confirmations }}</b>
-            picture{% plural %}confirmed locations for <b>{{ geotag_confirmations }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if rephotos > 0 %}
-    <li>
-        {% blocktrans with link=rephotos_link count counter=rephotographed_pictures trimmed %}made
-            <b><a href="{{ link }}">{{ rephotos }} rephoto</a></b> for{% plural %}made
-            <b><a href="{{ link }}">{{ rephotos }} rephotos</a></b> for{% endblocktrans %}
-        {% blocktrans count counter=rephotographed_pictures trimmed %}<b>{{ rephotographed_pictures }}</b> picture
-            {% plural %}<b>{{ rephotographed_pictures }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if commented_pictures > 0 %}
-    <li>
-        {% blocktrans count counter=commented_pictures trimmed %}commented on <b>{{ commented_pictures }}</b> picture
-            {% plural %}commented on <b>{{ commented_pictures }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if datings > 0 %}
-    <li>
-        {% blocktrans count counter=datings trimmed %}specified a date for <b>{{ datings }}</b> picture{% plural %}specified
-            date for <b>{{ datings }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if face_annotations > 0 %}
-    <li>
-        {% blocktrans count counter=face_annotations trimmed %}annotated <b>{{ face_annotations }}</b> face on{% plural %}
-            annotated <b>{{ face_annotations }}</b> faces on{% endblocktrans %}
-        {% blocktrans count counter=face_annotations_pictures trimmed %}<b>{{ face_annotations_pictures }}</b> picture
-            {% plural %}<b>{{ face_annotations_pictures }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if object_annotations > 0 %}
-    <li>
-        {% blocktrans count counter=object_annotations trimmed %}annotated <b>{{ object_annotations }}</b> object on
-            {% plural %}annotated <b>{{ object_annotations }}</b> objects on{% endblocktrans %}
-        {% blocktrans count counter=object_annotations_pictures trimmed %}<b>{{ object_annotations_pictures }}</b> picture
-            {% plural %}<b>{{ object_annotations_pictures }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if transcriptions > 0 %}
-    <li>
-        {% blocktrans count counter=transcriptions trimmed %}transcribed text on <b>{{ transcriptions }}</b> picture
-            {% plural %}added transcribed text on <b>{{ transcriptions }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if similar_pictures > 0 %}
-    <li>
-        {% blocktrans count counter=similar_pictures trimmed %}connected <b>{{ similar_pictures }}</b> similar picture
-            {% plural %}connected <b>{{ similar_pictures }}</b> similar pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if photo_likes > 0 %}
-    <li>
-        {% blocktrans with photolikes=photo_likes count counter=photo_likes trimmed %}favorited <b>{{ photolikes }}</b> picture{% plural %}favorited
-            <b>{{ photolikes }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
-{% if photo_suggestions > 0 %}
-    <li>
-        {% blocktrans count counter=photo_suggestions trimmed %}categorized <b>{{ photo_suggestions }}</b> picture
-            {% plural %}categorized <b>{{ photo_suggestions }}</b> pictures{% endblocktrans %}
-    </li>
-{% endif %}
+<ul class="{{ list_class|default:'' }}">
+    {% if curated_pictures > 0 %}
+        <li>
+            {% blocktrans count counter=curated_pictures trimmed %}curated <b>{{ curated_pictures }}</b> picture{% plural %}
+                curated <b>{{ curated_pictures }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if geotagged_pictures > 0 %}
+        <li>
+            {% blocktrans count counter=geotagged_pictures trimmed %}suggested location for <b>{{ geotagged_pictures }}</b>
+                picture{% plural %}suggested locations for <b>{{ geotagged_pictures }}</b> picture{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if geotag_confirmations > 0 %}
+        <li>
+            {% blocktrans count counter=geotag_confirmations trimmed %}confirmed location for <b>{{ geotag_confirmations }}</b>
+                picture{% plural %}confirmed locations for <b>{{ geotag_confirmations }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if rephotos > 0 %}
+        <li>
+            {% blocktrans with link=rephotos_link count counter=rephotographed_pictures trimmed %}made
+                <b><a href="{{ link }}">{{ rephotos }} rephoto</a></b> for{% plural %}made
+                <b><a href="{{ link }}">{{ rephotos }} rephotos</a></b> for{% endblocktrans %}
+            {% blocktrans count counter=rephotographed_pictures trimmed %}<b>{{ rephotographed_pictures }}</b> picture
+                {% plural %}<b>{{ rephotographed_pictures }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if commented_pictures > 0 %}
+        <li>
+            {% blocktrans count counter=commented_pictures trimmed %}commented on <b>{{ commented_pictures }}</b> picture
+                {% plural %}commented on <b>{{ commented_pictures }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if datings > 0 %}
+        <li>
+            {% blocktrans count counter=datings trimmed %}specified a date for <b>{{ datings }}</b> picture{% plural %}specified
+                date for <b>{{ datings }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if face_annotations > 0 %}
+        <li>
+            {% blocktrans count counter=face_annotations trimmed %}annotated <b>{{ face_annotations }}</b> face on{% plural %}
+                annotated <b>{{ face_annotations }}</b> faces on{% endblocktrans %}
+            {% blocktrans count counter=face_annotations_pictures trimmed %}<b>{{ face_annotations_pictures }}</b> picture
+                {% plural %}<b>{{ face_annotations_pictures }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if object_annotations > 0 %}
+        <li>
+            {% blocktrans count counter=object_annotations trimmed %}annotated <b>{{ object_annotations }}</b> object on
+                {% plural %}annotated <b>{{ object_annotations }}</b> objects on{% endblocktrans %}
+            {% blocktrans count counter=object_annotations_pictures trimmed %}<b>{{ object_annotations_pictures }}</b> picture
+                {% plural %}<b>{{ object_annotations_pictures }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if transcriptions > 0 %}
+        <li>
+            {% blocktrans count counter=transcriptions trimmed %}transcribed text on <b>{{ transcriptions }}</b> picture
+                {% plural %}added transcribed text on <b>{{ transcriptions }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if similar_pictures > 0 %}
+        <li>
+            {% blocktrans count counter=similar_pictures trimmed %}connected <b>{{ similar_pictures }}</b> similar picture
+                {% plural %}connected <b>{{ similar_pictures }}</b> similar pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if photo_likes > 0 %}
+        <li>
+            {% blocktrans with photolikes=photo_likes count counter=photo_likes trimmed %}favorited <b>{{ photolikes }}</b> picture{% plural %}favorited
+                <b>{{ photolikes }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if photo_suggestions > 0 %}
+        <li>
+            {% blocktrans count counter=photo_suggestions trimmed %}categorized <b>{{ photo_suggestions }}</b> picture
+                {% plural %}categorized <b>{{ photo_suggestions }}</b> pictures{% endblocktrans %}
+        </li>
+    {% endif %}
+    {% if show_user_points_item and user_points > 0 %}
+        <li>
+            {% blocktrans count counter=user_points trimmed %}<b>{{ user_points }} point in total</b>{% plural %}
+                <b>{{ user_points }}</b> points in total{% endblocktrans %}
+        </li>
+    {% endif %}
+</ul>

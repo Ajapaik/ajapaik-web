@@ -1,10 +1,2 @@
 {% load i18n %}
-<ul>
-    {% include "user/_user_stats_items.html" %}
-    {% if user_points > 0 %}
-        <li>
-            {% blocktrans count counter=user_points trimmed %}<b>{{ user_points }} point in total</b>{% plural %}
-                <b>{{ user_points }}</b> points in total{% endblocktrans %}
-        </li>
-    {% endif %}
-</ul>
+{% include "user/_user_stats_items.html" with show_user_points_item=True %}
