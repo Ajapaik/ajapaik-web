@@ -8,6 +8,16 @@ from django.utils import translation
 
 from ajapaik.ajapaik.views import get_general_info_modal_content
 
+SIMPLE_STATIC_SETTINGS = {
+    "STATICFILES_STORAGE": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    "STORAGES": {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {
+            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        },
+    },
+}
+
 
 def test_general_info_modal_renders_estonian_stats_without_10min_notice_or_get_user():
     cached_stats = {
@@ -136,15 +146,7 @@ def test_user_info_templates_blocktrans_render_in_estonian():
     assert "<b>7</b> pildil" not in other_html
 
 
-@override_settings(
-    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
-    STORAGES={
-        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-        "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
-        },
-    },
-)
+@override_settings(**SIMPLE_STATIC_SETTINGS)
 def test_account_templates_blocktrans_render_in_estonian():
     rf = RequestFactory()
     request = rf.get("/")
@@ -192,15 +194,7 @@ def test_account_templates_blocktrans_render_in_estonian():
     assert "Salasõna lähtestamise link oli kehtetu" in reset_invalid_html
 
 
-@override_settings(
-    STATICFILES_STORAGE="django.contrib.staticfiles.storage.StaticFilesStorage",
-    STORAGES={
-        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-        "staticfiles": {
-            "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
-        },
-    },
-)
+@override_settings(**SIMPLE_STATIC_SETTINGS)
 def test_base_bootstrap_mapview_og_description_blocktrans_renders_in_estonian():
     rf = RequestFactory()
     request = rf.get("/map/")
