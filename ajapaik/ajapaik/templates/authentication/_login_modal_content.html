@@ -1,9 +1,13 @@
-<div class="modal-dialog modal-lg">
-    <div class="modal-content">
-        <div class="modal-body">
-            <div>
-                {% include "authentication/_login.html" with type=type next=next %}
-            </div>
+{% load i18n %}
+<div class="modal-dialog ajp-login-modal-dialog">
+    <div class="modal-content ajp-login-modal-content">
+        <div class="modal-header border-0 pb-0">
+            <button type="button" class="close" data-dismiss="modal" aria-label="{% trans 'Close' %}">
+                <span aria-hidden="true">&times;</span>
+            </button>
+        </div>
+        <div class="modal-body pt-0">
+            {% include "authentication/_login.html" with type=type next=next id_suffix=id_suffix %}
         </div>
     </div>
 </div>

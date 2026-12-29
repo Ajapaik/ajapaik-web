@@ -144,19 +144,19 @@ def image_full(request, photo_id=None, pseudo_slug=None):
 
 
 def get_general_info_modal_content(request):
-    photo_qs = Photo.objects.filter(rephoto_of__isnull=True)
-    rephoto_qs = Photo.objects.filter(rephoto_of__isnull=False)
-    geotags_qs = GeoTag.objects.filter()
     cached_data = cache.get("general_info_modal_cache", None)
-    person_annotation_qs = FaceRecognitionRectangle.objects.filter(deleted=None)
-    person_annotation_with_person_album_qs = person_annotation_qs.exclude(
-        subject_consensus=None
-    )
-    person_annotation_with_subject_data_qs = person_annotation_qs.exclude(
-        Q(gender=None) & Q(age=None)
-    )
 
     if cached_data is None:
+        photo_qs = Photo.objects.filter(rephoto_of__isnull=True)
+        rephoto_qs = Photo.objects.filter(rephoto_of__isnull=False)
+        geotags_qs = GeoTag.objects.filter()
+        person_annotation_qs = FaceRecognitionRectangle.objects.filter(deleted=None)
+        person_annotation_with_person_album_qs = person_annotation_qs.exclude(
+            subject_consensus=None
+        )
+        person_annotation_with_subject_data_qs = person_annotation_qs.exclude(
+            Q(gender=None) & Q(age=None)
+        )
         cached_data = {
             "photos_count": photo_qs.count(),
             "contributing_users_count": geotags_qs.distinct("user").count(),

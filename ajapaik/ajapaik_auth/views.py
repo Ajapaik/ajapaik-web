@@ -1,13 +1,23 @@
 from allauth.socialaccount.models import SocialApp, SocialToken
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from ajapaik.ajapaik.forms import OauthDoneForm
 
 
 def login_modal(request):
+    requested_next = request.GET.get("next")
+    if requested_next and url_has_allowed_host_and_scheme(
+        requested_next,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        next_url = requested_next
+    else:
+        next_url = request.META.get("HTTP_REFERER", None)
     context = {
-        "next": request.META.get("HTTP_REFERER", None),
+        "next": next_url,
         "type": request.GET.get("type", None),
     }
     return render(request, "authentication/_login_modal_content.html", context)
