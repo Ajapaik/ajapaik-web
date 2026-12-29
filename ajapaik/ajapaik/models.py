@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import os
 import re
 from contextlib import closing
@@ -79,6 +80,8 @@ from sorl.thumbnail import delete, get_thumbnail
 from ajapaik.ajapaik.iiif_utils import calculate_contained_size
 from ajapaik.ajapaik.phash import phash
 from ajapaik.utils import angle_diff, average_angle
+
+logger = logging.getLogger(__name__)
 
 # Implement count estimate as custom function per
 # https://wiki.postgresql.org/wiki/Count_estimate
@@ -364,6 +367,9 @@ class Album(Model):
             return f"{self.name} ({_('b.')} {self.date_of_birth!s})"
 
         return self.name
+
+    def get_absolute_url(self):
+        return f"{reverse('frontpage')}?album={self.id}"
 
     def save(self, *args, update_fields=None, force_insert=False, **kwargs):
         # We should not have such complex logic in save methods, because currently we perform save multiple times
@@ -1291,6 +1297,9 @@ class Photo(Model):
     @property
     def absolute_url(self):
         return reverse("photo", args=(self.id, self.get_pseudo_slug))
+
+    def get_absolute_url(self):
+        return self.absolute_url
 
     @cached_property
     def get_pseudo_slug(self):
@@ -2437,6 +2446,17 @@ class Profile(Model):
 
     class Meta:
         db_table = "project_profile"
+
+    def save(self, *args, **kwargs):
+        from ajapaik.ajapaik.user_middleware import is_shared_anonymous_user_id
+
+        if not self._state.adding and is_shared_anonymous_user_id(self.user_id):
+            logger.warning(
+                "Blocked write to shared read-only anonymous profile (user_id=%s)",
+                self.user_id,
+            )
+            return
+        super().save(*args, **kwargs)
 
     @property
     def id(self):

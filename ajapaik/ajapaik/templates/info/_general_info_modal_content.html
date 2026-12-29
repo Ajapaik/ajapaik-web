@@ -9,12 +9,11 @@
             </button>
         </div>
         <div class="modal-body">
-            <div id="ajp-general-info-modal-content" class="container-fluid">
-                <div class="row">
+            <div id="ajp-general-info-modal-content">
+                <p>
                     {% trans "Ajapaik is crowdsourcing additional metadata about pictorial heritage. Ajapaik is mostly hosting old photos, but there are also paintings, graphic art and historic films on Ajapaik." %}
-                </div>
-                <div class="row">&nbsp;</div>
-                <div class="row">{% trans "As an Ajapaik user you can" %}:</div>
+                </p>
+                <p class="mb-1">{% trans "As an Ajapaik user you can" %}:</p>
                 <ul>
                     <li>{% trans "geotag pictures in order to improve the location based search," %}</li>
                     <li>{% trans "rephotograph historic pictures to create then-and-now picture pairs," %}</li>
@@ -22,30 +21,25 @@
                     <li>{% trans "transcribe handwritten messages on pictures or on the reverse sides of postcards," %}</li>
                     <li>{% trans "add historical imagery to Ajapaik – either by searching and importing from public collections or uploading yourself." %}</li>
                 </ul>
-                <div class="row">&nbsp;</div>
-                <div class="row">
+                <p>
                     {% trans "Ajapaik is a non-profit venture of the Estonian Photographic Heritage Society (MTÜ Eesti Fotopärand) that was created during a Garage48 hackathon in February 2011. Over the years Ajapaik has received grant funding but there is no permanent funding therefore we are very grateful if you can donate to <a href='/donate'>support us</a>." %}
-                </div>
-                <div class="row">&nbsp;</div>
-                <div class="row">
-                    {% blocktrans %}Ajapaik has <b>{{ total_photo_count }}</b> historic pictures, out of which
+                </p>
+                <p class="mb-1">
+                    {% blocktrans trimmed %}Ajapaik has <b>{{ total_photo_count }}</b> historic pictures, out of which
                         <b>{{ total_photos_tagged }}</b> pictures have been put on the map by
                         <b>{{ contributing_users }}</b> users and <b>{{ rephoto_count }}</b> rephotographs for
                         <b>{{ rephotographed_photo_count }}</b> pictures made by <b>{{ rephotographing_users }}</b>
                         users.{% endblocktrans %}
-                </div>
-                <div class="row">
-                    {% blocktrans %}There are <b>{{ person_annotation_count }}</b> faces detected on the pictures, a
+                </p>
+                <p>
+                    {% blocktrans trimmed %}There are <b>{{ person_annotation_count }}</b> faces detected on the pictures, a
                         person has been identified in <b>{{ person_annotation_count_with_person_album }}</b> cases, age
                         or gender is marked for <b>{{ person_annotation_count_with_subject_data }}</b>
                         faces.{% endblocktrans %}
-                </div>
-                <br>
-                <div class="row">
+                </p>
+                <p class="mb-0">
                     {% trans "Overview of your own contributions can be found on your <a href='/me'>user profile page</a>." %}
-                </div>
-                <br>
-                <div class="row font-italic">{% trans "General statistics refresh every 10 minutes." %}</div>
+                </p>
             </div>
         </div>
     </div>

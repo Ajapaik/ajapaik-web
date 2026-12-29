@@ -42,6 +42,7 @@ from rest_framework.views import APIView, exception_handler
 from sorl.thumbnail import get_thumbnail
 
 from ajapaik.ajapaik import forms
+from ajapaik.ajapaik.decorators import registered_api_method
 from ajapaik.ajapaik.iiif_utils import (
     build_iiif_thumb_path,
     x_accel_redirect_response,
@@ -1124,6 +1125,7 @@ class RephotoUploadSettings(AjapaikAPIView):
     API endpoint for saving rephoto upload settings
     """
 
+    @registered_api_method
     def post(self, request):
         try:
             profile = request.get_user().profile
@@ -1677,6 +1679,7 @@ class SubmitSimilarPhotos(AjapaikAPIView):
     API endpoint for posting similar photos.
     """
 
+    @registered_api_method
     def post(self, request):
         points = 0
         profile = request.get_user().profile
@@ -1743,6 +1746,7 @@ class Transcriptions(AjapaikAPIView):
         }
         return JsonResponse(data, safe=False)
 
+    @registered_api_method
     def post(self, request):
         try:
             profile = request.get_user().profile
@@ -1798,6 +1802,7 @@ class SubmitTranscriptionFeedback(AjapaikAPIView):
     API endpoint for confirming transcription for an image.
     """
 
+    @registered_api_method
     def post(self, request):
         try:
             profile = request.get_user().profile
@@ -1822,6 +1827,7 @@ class UserSettings(AjapaikAPIView):
     API endpoint for saving user settings
     """
 
+    @registered_api_method
     def post(self, request):
         try:
             profile = request.get_user().profile
@@ -1838,6 +1844,7 @@ class ChangeProfileDisplayName(AjapaikAPIView):
     API endpoint for changing user display name
     """
 
+    @registered_api_method
     def post(self, request):
         try:
             profile = request.get_user().profile
@@ -1857,11 +1864,9 @@ class PhotoSuggestion(AjapaikAPIView):
     API endpoints for getting photo scene category and updating it
     """
 
+    @registered_api_method
     def get(self, request, photo_id):
         try:
-            if request.get_user().is_anonymous:
-                return JsonResponse({"error": PLEASE_LOGIN}, status=401)
-
             photo = get_object_or_404(Photo, id=photo_id)
             scene = "undefined"
             scene_consensus = "undefined"
@@ -1919,6 +1924,7 @@ class PhotoSuggestion(AjapaikAPIView):
         except:  # noqa
             return JsonResponse({"error": _("Something went wrong")}, status=500)
 
+    @registered_api_method
     def post(self, request):
         try:
             profile = request.get_user().profile
@@ -2008,11 +2014,9 @@ class PhotoAppliedOperations(AjapaikAPIView):
     API endpoints for getting photo scene category and updating it
     """
 
+    @registered_api_method
     def get(self, request, photo_id):
         try:
-            if request.get_user().is_anonymous:
-                return JsonResponse({"error": PLEASE_LOGIN}, status=401)
-
             photo = get_object_or_404(Photo, id=photo_id)
             flip = "undefined"
             flip_consensus = "undefined"
@@ -2067,6 +2071,7 @@ class PhotoAppliedOperations(AjapaikAPIView):
         except:  # noqa
             return JsonResponse({"error": _("Something went wrong")}, status=500)
 
+    @registered_api_method
     def post(self, request):
         profile = request.get_user().profile
         data = json.loads(request.body.decode("utf-8"))

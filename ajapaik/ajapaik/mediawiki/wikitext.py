@@ -1,13 +1,13 @@
 import re
 
 
-def replace_or_die(old, new, text):
-    newtext = text.replace(old, new)
-    if newtext == text:
-        print("Replace_or_die failed:" + old + "\t" + new)
+def replace_or_die(old: str, new: str, text):
+    new_text = text.replace(old, new)
+    if new_text == text:
+        print(f"Replace_or_die failed: {old} \t {new}")
         exit(1)
 
-    return newtext
+    return new_text
 
 
 def get_licence_template(str):

@@ -1,25 +1,28 @@
 import hashlib
 import os
+import tempfile
 
 import requests
 from allauth.socialaccount.models import SocialApp, SocialToken
 from oauthlib.oauth2 import TokenExpiredError
+from requests import Response
 from requests_oauthlib import OAuth2Session
 
 
-def get_mediawiki_url(betacommons=False):
+def get_mediawiki_url(betacommons: bool = False) -> str:
     if betacommons:
         return "https://commons.wikimedia.beta.wmflabs.org"
     else:
         return "https://commons.wikimedia.org"
 
 
-def download_tmp_file(url):
+def download_tmp_file(url: str) -> str:
     user_agent = "Ajapaik.ee OAUTH2 Uploader"
     headers = {"User-Agent": user_agent}
 
-    local_filename = "/tmp/" + hashlib.md5(url.encode("utf-8")).hexdigest() + ".jpg"
-    print("Downloading " + local_filename + " " + url)
+    tmp_dir = tempfile.gettempdir()
+    local_filename = os.path.join(tmp_dir, f"{hashlib.md5(url.encode('utf-8')).hexdigest()}.jpg")
+    print(f"Downloading {local_filename} {url}")
     r = requests.get(url, headers=headers)
     f = open(local_filename, "wb")
     for chunk in r.iter_content(chunk_size=512 * 1024):
@@ -29,9 +32,10 @@ def download_tmp_file(url):
     return local_filename
 
 
-def remove_tmp_file(url):
-    local_filename = "/tmp/" + hashlib.md5(url.encode("utf-8")).hexdigest() + ".jpg"
-    print("Deleting " + local_filename)
+def remove_tmp_file(url: str) -> None:
+    tmp_dir = tempfile.gettempdir()
+    local_filename = os.path.join(tmp_dir, f"{hashlib.md5(url.encode('utf-8')).hexdigest()}.jpg")
+    print(f"Deleting {local_filename}")
     if os.path.exists(local_filename):
         os.remove(local_filename)
 
@@ -62,14 +66,13 @@ def get_random_commons_image(level):
 
 def get_wikimedia_api_client(user):
     app = SocialApp.objects.get(provider="wikimedia-commons")
-    consumer_token = {"key": app.client_id, "secret": app.secret}
     socialToken = SocialToken.objects.get(
         account__user=user, account__provider="wikimedia-commons"
     )
     client_id = app.client_id
     userinfo_url = (
-        get_mediawiki_url()
-        + "/w/api.php?format=json&action=query&meta=userinfo&uiprop=blockinfo%7Cgroups%7Crights%7Chasmsg"
+            get_mediawiki_url()
+            + "/w/api.php?format=json&action=query&meta=userinfo&uiprop=blockinfo%7Cgroups%7Crights%7Chasmsg"
     )
     refresh_url = get_mediawiki_url() + "/w/rest.php/oauth2/access_token"
 
@@ -108,7 +111,7 @@ def get_wikimedia_api_client(user):
 
 def get_csrf_token(client):
     edit_token_url = (
-        get_mediawiki_url() + "/w/api.php?action=query&meta=tokens&format=json"
+            get_mediawiki_url() + "/w/api.php?action=query&meta=tokens&format=json"
     )
     r = client.get(edit_token_url)
     data = r.json()
@@ -116,13 +119,13 @@ def get_csrf_token(client):
     return csrf_token
 
 
-def upload_file_to_commons(client, source_filename, target_filename, wikitext, comment):
+def upload_file_to_commons(client, source_filename: str, target_filename: str, wikitext: str, comment: str) -> Response:
     mediawiki_api_url = get_mediawiki_url() + "/w/api.php"
     csrf_token = get_csrf_token(client)
     upload_payload = {
         "action": "upload",
         "format": "json",
-        "filename": source_filename,
+        "filename": target_filename,
         "comment": comment,
         "text": wikitext,
         "ignorewarnings": 1,

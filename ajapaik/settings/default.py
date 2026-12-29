@@ -313,6 +313,9 @@ COMMENTS_XTD_APP_MODEL_OPTIONS = {
 
 SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
+SESSION_COOKIE_AGE = 60 * 60 * 24 * 30  # 30 days
+SESSION_SAVE_EVERY_REQUEST = True
+SESSION_COOKIE_DOMAIN = ".ajapaik.ee"
 
 LEAFLET_CONFIG = {
     "PLUGINS": {
@@ -348,10 +351,13 @@ OSM_LEAFLET_TILE_URL = (
     else "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
 )
 
+ANONYMOUS_USER_USERNAME = "_ajapaik_anonymous_readonly"
 BOT_USERNAME = "search_engine_user"
 BOT_USER_AGENTS = {
     "AhrefsBot",
     "AlphaBot",
+    "Amazonbot",
+    "anthropic-ai",
     "Applebot",
     "archive.org_bot",
     "Baiduspider",
@@ -359,12 +365,18 @@ BOT_USER_AGENTS = {
     "BingPreview",
     "BLEXBot",
     "bot@linkfluence.com",
+    "Bytespider",
+    "CCBot",
+    "ChatGPT-User",
+    "ClaudeBot",
     "Cliqzbot",
+    "curl/",
     "DataForSeoBot",
     "datagnionbot",
     "Discordbot",
     "DomainStatsBot",
     "DotBot",
+    "DuckDuckBot",
     "DuckDuckBot-Https",
     "DuckDuckGo-Favicons-Bot",
     "EarwigBot",
@@ -373,25 +385,35 @@ BOT_USER_AGENTS = {
     "facebookexternalhit",
     "Gigabot",
     "Gluten Free Crawler",
+    "Go-http-client",
     "Gogolbot",
+    "Google-InspectionTool",
     "Googlebot",
     "Googlebot-Image",
     "Googlebot-Video",
+    "GoogleOther",
+    "GPTBot",
+    "HeadlessChrome",
     "Jooblebot",
     "LightPanda",
     "linkdexbot",
     "Mail.RU_Bot",
+    "meta-externalagent",
     "MJ12bot",
     "moatbot",
     "MojeekBot",
     "nsrbot",
+    "OAI-SearchBot",
     "OutclicksBot",
+    "PerplexityBot",
     "Pinterestbot",
     "PetalBot",
     "pustkibot",
+    "python-requests",
     "rogerbot",
     "SafeDNSBot",
     "ScoutJet",
+    "Scrapy",
     "SemrushBot",
     "SemrushBot-BA",
     "SEOkicks",
@@ -455,6 +477,7 @@ SOCIALACCOUNT_ADAPTER = "ajapaik.ajapaik.social_account_adapter.MySocialAccountA
 # address immediately after signing up, assuming users didn’t close their
 # browser or used some sort of private browsing mode.
 ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
+ACCOUNT_SESSION_REMEMBER = True
 
 ACCOUNT_FORMS = {
     "signup": "ajapaik.ajapaik.forms.SignupForm",

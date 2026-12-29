@@ -162,7 +162,7 @@ msgstr "Perekonnanimi"
 #: ajapaik/ajapaik/forms.py:27
 #: ajapaik/ajapaik/templates/authentication/_login.html:41
 msgid "Password"
-msgstr "Password"
+msgstr "Parool"
 
 #: ajapaik/ajapaik/forms.py:28
 msgid "Password confirmation"
@@ -2772,5 +2772,17 @@ msgstr "Tagasi lähimate fotode juurde"
 
 msgid "Take a rephoto"
 msgstr "Pildista üle"
+
+msgid "You are no longer logged in. Log in to save your contributions."
+msgstr "Sa ei ole enam sisse logitud. Kaastööde salvestamiseks logi sisse."
+
+msgid "Log in to geotag pictures"
+msgstr "Piltide kaardistamiseks logi sisse"
+
+msgid "Log in to view the map"
+msgstr "Kaardi vaatamiseks logi sisse"
+
+msgid "Log in to contribute"
+msgstr "Kaasa aitamiseks logi sisse"
 
 
