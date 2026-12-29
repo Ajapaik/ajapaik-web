@@ -255,8 +255,8 @@ const AjpRephotoUploader = {
         const yaw = data.yaw;
         const pitch = data.pitch;
         const roll = data.roll;
-        const accuracy = data.accuracy !== undefined ? data.accuracy : null;
-        const flip = data.flip !== undefined ? data.flip : null;
+        const accuracy = data.accuracy ?? null;
+        const flip = data.flip ?? null;
 
         try {
             const existingUploads = await this.db.getUploads();

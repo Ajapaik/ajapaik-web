@@ -1282,3 +1282,30 @@ msgstr "View object on Wikidata"
 
 #~ msgid "All photos"
 #~ msgstr "All photos"
+
+msgid "Detecting location..."
+msgstr "Detecting location..."
+
+msgid "Refreshing location..."
+msgstr "Refreshing location..."
+
+msgid "Refresh location"
+msgstr "Refresh location"
+
+msgid "Showing nearest photos to your location"
+msgstr "Showing nearest photos to your location"
+
+msgid "Could not determine location. Check GPS permissions."
+msgstr "Could not determine location. Check GPS permissions."
+
+msgid "Location updated!"
+msgstr "Location updated!"
+
+msgid "Showing last known area · Refining..."
+msgstr "Showing last known area · Refining..."
+
+msgid "Location confirmed!"
+msgstr "Location confirmed!"
+
+msgid "Showing last known location"
+msgstr "Showing last known location"

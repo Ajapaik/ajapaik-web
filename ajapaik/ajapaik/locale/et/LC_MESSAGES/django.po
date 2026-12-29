@@ -162,7 +162,7 @@ msgstr "Perekonnanimi"
 #: ajapaik/ajapaik/forms.py:27
 #: ajapaik/ajapaik/templates/authentication/_login.html:41
 msgid "Password"
-msgstr "Password"
+msgstr "Parool"
 
 #: ajapaik/ajapaik/forms.py:28
 msgid "Password confirmation"
@@ -2773,6 +2773,18 @@ msgstr "Tagasi lähimate fotode juurde"
 msgid "Take a rephoto"
 msgstr "Pildista üle"
 
+msgid "You are no longer logged in. Log in to save your contributions."
+msgstr "Sa ei ole enam sisse logitud. Kaastööde salvestamiseks logi sisse."
+
+msgid "Log in to geotag pictures"
+msgstr "Piltide kaardistamiseks logi sisse"
+
+msgid "Log in to view the map"
+msgstr "Kaardi vaatamiseks logi sisse"
+
+msgid "Log in to contribute"
+msgstr "Kaasa aitamiseks logi sisse"
+
 msgid "Detecting location..."
 msgstr "Tuvastan asukohta..."
 
@@ -2788,5 +2800,91 @@ msgstr "Asukohta ei leitud. Kontrolli GPS-luba."
 msgid "Location updated!"
 msgstr "Asukoht uuendatud!"
 
+msgid "Historic photo hidden (tap screen to show)"
+msgstr "Vana foto peidetud (toksa ekraanile kuvamiseks)"
+
+msgid "Show/hide:"
+msgstr "Peida/kuva:"
+
+msgid "tap screen"
+msgstr "toksa ekraanile"
+
+msgid "Zoom:"
+msgstr "Zoom:"
+
+msgid "pinch / scroll"
+msgstr "näpista / rulli"
+
+msgid "Capture:"
+msgstr "Pildista:"
+
+msgid "button or long press"
+msgstr "nupp või pikk vajutus"
+
+msgid "GPS location"
+msgstr "GPS asukoht"
+
+msgid "Flip historic photo"
+msgstr "Peegelda vana fotot"
+
+msgid "Flip"
+msgstr "Peegelda"
+
+msgid "Historic photo"
+msgstr "Vana foto"
+
+msgid "Historic photo (flipped)"
+msgstr "Vana foto (peegeldatud)"
+
+msgid "Waiting for GPS location..."
+msgstr "Ootan GPS asukohta..."
+
+msgid "GPS data:"
+msgstr "GPS andmed:"
+
+msgid "Latitude"
+msgstr "Laiuskraad"
+
+msgid "Longitude"
+msgstr "Pikkuskraad"
+
+msgid "Accuracy"
+msgstr "Täpsus"
+
+msgid "Last update"
+msgstr "Viimane uuendus"
+
+msgid "Locked on capture"
+msgstr "Pildistamisel lukustatud"
+
+msgid "Tracking"
+msgstr "Jälgimine"
+
+msgid "unavailable"
+msgstr "puudub"
+
+msgid "not received"
+msgstr "pole laekunud"
+
+msgid "not captured yet"
+msgstr "pole veel pildistatud"
+
+msgid "active (watch)"
+msgstr "aktiivne (watch)"
+
+msgid "inactive"
+msgstr "mitteaktiivne"
+
+msgid "s ago"
+msgstr "s tagasi"
+
+msgid "GPS coordinates have not been received yet."
+msgstr "GPS koordinaate pole veel laekunud."
+
+msgid "Check that the browser has location permission."
+msgstr "Kontrolli, et brauseril on asukohale ligipääsu luba antud."
+
+msgid "Outdoors, the first fix may take a few seconds."
+msgstr "Vabas õhus olles võib esmane fix võtta mõne sekundi."
 
 

@@ -20,6 +20,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from PIL import Image, ImageOps
 from rest_framework.renderers import JSONRenderer
 
+from ajapaik.ajapaik.decorators import registered_api_login_required
 from ajapaik.ajapaik.forms import (
     CuratorAlbumEditForm,
     CuratorPhotoUploadForm,
@@ -245,6 +246,7 @@ def curator_get_album_info(request):
     return HttpResponse("No album ID", status=500)
 
 
+@registered_api_login_required
 def curator_update_my_album(request):
     album_edit_form = CuratorAlbumEditForm(request.POST)
     is_valid = album_edit_form.is_valid()
@@ -288,6 +290,7 @@ def curator_update_my_album(request):
     return HttpResponse("Faulty data", status=500)
 
 
+@registered_api_login_required
 def curator_photo_upload_handler(request):
     profile = request.get_user().profile
     etera_token = request.POST.get("eteraToken")

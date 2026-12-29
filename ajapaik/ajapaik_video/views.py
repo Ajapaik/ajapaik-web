@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
+from ajapaik.ajapaik.decorators import registered_api_login_required
 from ajapaik.ajapaik.forms import VideoStillCaptureForm
 from ajapaik.ajapaik.models import AlbumPhoto, Photo, Points, Source, Video
 from ajapaik.ajapaik.utils import is_ajax
@@ -29,6 +30,7 @@ def video_slug(request, video_id, pseudo_slug=None):
     )
 
 
+@registered_api_login_required
 def generate_still_from_video(request):
     profile = request.get_user().profile
     form = VideoStillCaptureForm(request.POST)

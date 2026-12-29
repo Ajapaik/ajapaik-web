@@ -2,6 +2,7 @@ import json
 import logging
 import urllib
 from time import time
+from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
 from django.conf import settings
@@ -24,6 +25,7 @@ from PIL import Image, ImageFile
 from rest_framework.renderers import JSONRenderer
 from sorl.thumbnail import delete, get_thumbnail
 
+from ajapaik.ajapaik.decorators import registered_api_login_required
 from ajapaik.ajapaik.forms import (
     AddAlbumForm,
     AddAreaForm,
@@ -59,6 +61,7 @@ from ajapaik.ajapaik.serializers import (
     RephotoDetailsSerializer,
 )
 from ajapaik.ajapaik.stats_sql import AlbumStats
+from ajapaik.ajapaik.user_middleware import is_bot_request
 from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
 from ajapaik.utils import (
     calculate_thumbnail_size,
@@ -142,20 +145,19 @@ def image_full(request, photo_id=None, pseudo_slug=None):
 
 
 def get_general_info_modal_content(request):
-    profile = request.get_user().profile
-    photo_qs = Photo.objects.filter(rephoto_of__isnull=True)
-    rephoto_qs = Photo.objects.filter(rephoto_of__isnull=False)
-    geotags_qs = GeoTag.objects.filter()
     cached_data = cache.get("general_info_modal_cache", None)
-    person_annotation_qs = FaceRecognitionRectangle.objects.filter(deleted=None)
-    person_annotation_with_person_album_qs = person_annotation_qs.exclude(
-        subject_consensus=None
-    )
-    person_annotation_with_subject_data_qs = person_annotation_qs.exclude(
-        Q(gender=None) & Q(age=None)
-    )
 
     if cached_data is None:
+        photo_qs = Photo.objects.filter(rephoto_of__isnull=True)
+        rephoto_qs = Photo.objects.filter(rephoto_of__isnull=False)
+        geotags_qs = GeoTag.objects.filter()
+        person_annotation_qs = FaceRecognitionRectangle.objects.filter(deleted=None)
+        person_annotation_with_person_album_qs = person_annotation_qs.exclude(
+            subject_consensus=None
+        )
+        person_annotation_with_subject_data_qs = person_annotation_qs.exclude(
+            Q(gender=None) & Q(age=None)
+        )
         cached_data = {
             "photos_count": photo_qs.count(),
             "contributing_users_count": geotags_qs.distinct("user").count(),
@@ -179,7 +181,7 @@ def get_general_info_modal_content(request):
             settings.GENERAL_INFO_MODAL_CACHE_TTL,
         )
     context = {
-        "user": request.get_user(),
+        "user": request.user,
         "total_photo_count": cached_data["photos_count"],
         "contributing_users": cached_data["contributing_users_count"],
         "total_photos_tagged": cached_data["photos_geotagged_count"],
@@ -373,6 +375,26 @@ def _get_gallery_view_name(rephoto_author: str | None, album: str | None):
     return album or ""
 
 
+def _parse_last_location_cookie(
+    cookie_value: str | None,
+) -> tuple[float, float, float] | None:
+    if not cookie_value:
+        return None
+    try:
+        parts = unquote(cookie_value).split(",")
+        if len(parts) < 2:
+            return None
+        c_lat = float(parts[0])
+        c_lon = float(parts[1])
+        c_time = float(parts[2]) if len(parts) >= 3 else 0.0
+    except (ValueError, TypeError):
+        return None
+    if not (-90 <= c_lat <= 90 and -180 <= c_lon <= 180):
+        return None
+    age_seconds = (time() * 1000 - c_time) / 1000 if c_time > 0 else 0.0
+    return c_lat, c_lon, age_seconds
+
+
 def frontpage(request):
     profile = request.get_user().profile
     form = GalleryFilteringForm(request.GET)
@@ -390,25 +412,11 @@ def frontpage(request):
     if (form.cleaned_data.get("order1") == "closest" or is_rephoto_mode) and (
         not form.cleaned_data.get("lat") or not form.cleaned_data.get("lon")
     ):
-        loc_cookie = request.COOKIES.get("ajp_last_loc")
-        if loc_cookie:
-            try:
-                from urllib.parse import unquote
-                cookie_str = unquote(loc_cookie)
-                parts = cookie_str.split(",")
-                if len(parts) >= 2:
-                    c_lat = float(parts[0])
-                    c_lon = float(parts[1])
-                    c_time = float(parts[2]) if len(parts) >= 3 else 0
-                    age_seconds = (time() * 1000 - c_time) / 1000 if c_time > 0 else 0
-                    if -180 <= c_lon <= 180 and -90 <= c_lat <= 90:
-                        cached_lat = c_lat
-                        cached_lon = c_lon
-                        cached_location_age = age_seconds
-                        form.cleaned_data["lat"] = c_lat
-                        form.cleaned_data["lon"] = c_lon
-            except (ValueError, TypeError):
-                pass
+        parsed_loc = _parse_last_location_cookie(request.COOKIES.get("ajp_last_loc"))
+        if parsed_loc is not None:
+            cached_lat, cached_lon, cached_location_age = parsed_loc
+            form.cleaned_data["lat"] = cached_lat
+            form.cleaned_data["lon"] = cached_lon
 
     show_photos = bool(
         request.GET.get("order1") or request.GET.get("album") or is_rephoto_mode
@@ -482,20 +490,9 @@ def frontpage_async_data(request):
     if form.cleaned_data.get("order1") == "closest" and (
         not form.cleaned_data.get("lat") or not form.cleaned_data.get("lon")
     ):
-        loc_cookie = request.COOKIES.get("ajp_last_loc")
-        if loc_cookie:
-            try:
-                from urllib.parse import unquote
-                cookie_str = unquote(loc_cookie)
-                parts = cookie_str.split(",")
-                if len(parts) >= 2:
-                    c_lat = float(parts[0])
-                    c_lon = float(parts[1])
-                    if -180 <= c_lon <= 180 and -90 <= c_lat <= 90:
-                        form.cleaned_data["lat"] = c_lat
-                        form.cleaned_data["lon"] = c_lon
-            except (ValueError, TypeError):
-                pass
+        parsed_loc = _parse_last_location_cookie(request.COOKIES.get("ajp_last_loc"))
+        if parsed_loc is not None:
+            form.cleaned_data["lat"], form.cleaned_data["lon"], _ = parsed_loc
 
     data = get_filtered_data_for_gallery(profile, form.cleaned_data)
     output = GalleryResultsSerializer(data, context={"request": request}).data
@@ -719,6 +716,18 @@ def _make_fullscreen(p):
 
 
 @ensure_csrf_cookie
+def _should_record_photo_view(request) -> bool:
+    """Return True when a photo view should update view_count/session state.
+
+    Skips known crawlers/bots and cookieless unauthenticated requests so that
+    public GET traffic from bots does not mint django_session rows or write
+    UPDATE project_photo on every hit.
+    """
+    return not is_bot_request(request) and bool(
+        request.user.is_authenticated or request.session.session_key
+    )
+
+
 def photo_slug(request, photo_id=None, pseudo_slug=None):
     # Because of some bad design decisions, we have a URL /photo, let's just give a last photo
     if photo_id is None:
@@ -775,7 +784,7 @@ def photo_slug(request, photo_id=None, pseudo_slug=None):
         azimuth_count = geotags.filter(azimuth__isnull=False).count()
         first_rephoto = photo_obj.rephotos.all().first()
 
-    if request.get_user().username != settings.BOT_USERNAME:
+    if _should_record_photo_view(request):
         user_view_array = request.session.get("user_view_array", [])
 
         if photo_obj.id not in user_view_array:
@@ -788,7 +797,9 @@ def photo_slug(request, photo_id=None, pseudo_slug=None):
             photo_obj.first_view = now
 
         photo_obj.latest_view = now
-        photo_obj.light_save()
+        photo_obj.light_save(
+            update_fields=["view_count", "first_view", "latest_view"]
+        )
         request.session.modified = True
 
     is_frontpage = False
@@ -1004,6 +1015,7 @@ def photo_slug(request, photo_id=None, pseudo_slug=None):
     return render(request, template, context)
 
 
+@registered_api_login_required
 def public_add_album(request):
     # FIXME: ModelForm
     add_album_form = AddAlbumForm(request.POST)
@@ -1034,6 +1046,7 @@ def public_add_album(request):
     )
 
 
+@registered_api_login_required
 def public_add_area(request):
     add_area_form = AddAreaForm(request.POST)
     # TODO: Better duplicate handling
@@ -1060,6 +1073,7 @@ def public_add_area(request):
     )
 
 
+@registered_api_login_required
 def update_like_state(request):
     profile = request.get_user().profile
     form = PhotoLikeForm(request.POST)

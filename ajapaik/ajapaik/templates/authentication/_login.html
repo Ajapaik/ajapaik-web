@@ -1,52 +1,100 @@
 {% load i18n %}
 {% load socialaccount %}
 
-<br>
-<div><b>
-    {% if type == "leaderboard" %}
-        {% trans "Log in to save your score" %}
-    {% elif type == "comment" %}
-        {% trans "Log in to add a comment" %}
-    {% elif type == "add-photos" %}
-        {% trans "Log in to add pictures to an album" %}
-    {% elif type == "add-dating" %}
-        {% trans "Log in to add a dating to a photo" %}
-    {% elif type == "transcribe" %}
-        {% trans "Log in to transcribe the text on the photo" %}
-    {% elif type == "rephoto_upload" %}
-        {% trans "Log in to upload rephoto" %}
-    {% elif type == "curator" %}
-        {% trans "Log in to curate content" %}
-    {% elif type == "video_anonymous" %}
-        {% trans "Log in to create still frames" %}
-    {% elif type == "photo_selection" %}
-        {% trans "Log in to save selection" %}
-    {% elif type == "csv_import" %}
-        {% trans "Log in to import photos from csv file" %}
-    {% endif %}
-</b></div>
+<div class="ajp-login-card">
+    <h5 class="ajp-login-heading">
+        {% if type == "leaderboard" %}
+            {% trans "Log in to save your score" %}
+        {% elif type == "geotag" %}
+            {% trans "Log in to geotag pictures" %}
+        {% elif type == "map" %}
+            {% trans "Log in to view the map" %}
+        {% elif type == "comment" %}
+            {% trans "Log in to add a comment" %}
+        {% elif type == "add-photos" %}
+            {% trans "Log in to add pictures to an album" %}
+        {% elif type == "add-dating" %}
+            {% trans "Log in to add a dating to a photo" %}
+        {% elif type == "transcribe" %}
+            {% trans "Log in to transcribe the text on the photo" %}
+        {% elif type == "rephoto_upload" %}
+            {% trans "Log in to upload rephoto" %}
+        {% elif type == "curator" %}
+            {% trans "Log in to curate content" %}
+        {% elif type == "video_anonymous" %}
+            {% trans "Log in to create still frames" %}
+        {% elif type == "photo_selection" %}
+            {% trans "Log in to save selection" %}
+        {% elif type == "csv_import" %}
+            {% trans "Log in to import photos from csv file" %}
+        {% else %}
+            {% trans "Log in" %}
+        {% endif %}
+    </h5>
 
-{% with 'facebook google wikimedia-commons' as provider_list %}
-  {% for provider in provider_list.split %}
-    <div class="{{provider}}-connect my-1">
-        <a href="{% provider_login_url provider %}?next={% if next %}{{ next|urlencode }}{% else %}{{ request.get_full_path|urlencode }}{% endif %}" class="ir">{% blocktrans %}Connect with {{provider}}{% endblocktrans %}</a>
+    <div class="ajp-social-login-list">
+        {% with 'facebook google wikimedia-commons' as provider_list %}
+            {% for provider in provider_list.split %}
+                <a href="{% provider_login_url provider %}?next={% if next %}{{ next|urlencode }}{% else %}{{ request.get_full_path|urlencode }}{% endif %}"
+                   data-provider-base-href="{% provider_login_url provider %}"
+                   class="ajp-social-login-btn ajp-social-login-{{ provider }}">
+                    <span class="ajp-social-login-icon" aria-hidden="true">
+                        {% if provider == "facebook" %}
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M14 13.5h2.5l1-4H14v-2c0-1.03 0-2 2-2h1.5V2.14c-.326-.043-1.557-.14-2.857-.14C11.928 2 10 3.657 10 6.7v2.8H7v4h3V22h4v-8.5z"></path>
+                            </svg>
+                        {% elif provider == "google" %}
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M21.35 11.1h-9.18v2.98h5.27c-.23 1.24-.93 2.29-1.97 2.99v2.48h3.18c1.86-1.71 2.94-4.24 2.94-7.24 0-.41-.04-.81-.24-1.21zM12.17 22c2.66 0 4.89-.88 6.52-2.39l-3.18-2.48c-.88.59-2.01.94-3.34.94-2.57 0-4.74-1.73-5.52-4.06H3.36v2.56C4.98 19.79 8.32 22 12.17 22zM6.65 14.01c-.2-.59-.31-1.22-.31-1.88s.11-1.29.31-1.88V7.69H3.36C2.69 9.02 2.31 10.52 2.31 12.13s.38 3.11 1.05 4.44l3.29-2.56zM12.17 6.19c1.45 0 2.75.5 3.77 1.48l2.83-2.83C17.05 3.24 14.83 2.26 12.17 2.26 8.32 2.26 4.98 4.47 3.36 7.69l3.29 2.56c.78-2.33 2.95-4.06 5.52-4.06z"></path>
+                            </svg>
+                        {% else %}
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                                <circle cx="12" cy="5.2" r="2.1"></circle>
+                                <path d="M11.2 9.3a3.8 3.8 0 0 0 0 7.4V9.3zM12.8 9.3v7.4a3.8 3.8 0 0 0 0-7.4z"></path>
+                                <path d="M7.2 6.8A7.8 7.8 0 1 0 16.8 6.8l-1.5 1.5a5.7 5.7 0 1 1-6.6 0L7.2 6.8z"></path>
+                            </svg>
+                        {% endif %}
+                    </span>
+                    <span class="ajp-social-login-label">
+                        {% if provider == "facebook" %}
+                            Facebook
+                        {% elif provider == "google" %}
+                            Google
+                        {% else %}
+                            Wikimedia
+                        {% endif %}
+                    </span>
+                </a>
+            {% endfor %}
+        {% endwith %}
     </div>
-  {% endfor %}
-{% endwith %}
-<form method="post" action="{% url 'account_login' %}" class="form">
-    {% csrf_token %}
-    <input class="form-control" id="id-login" maxlength="254" name="login"
-           placeholder="{% trans "E-mail address" %}" required="required" title="" type="text" autocomplete="username">
-    <input class="form-control" id="id-password" name="password"
-           placeholder="{% trans "Password" %}" required="required" title="" type="password" autocomplete="current-password">
-    <input name="next" type="hidden" value="{% if next %}{{ next }}{% else %}{{ request.get_full_path }}{% endif %}">
-    <br>
-    {% if not hide_registration %}
-        <a id='ajp-email-register-button' class="d-inline-block w-50 pr-2" href="{% url 'account_signup' %}">
-            {% trans "Register with e-mail" %}
-        </a>
-    {% endif %}
-    <button type="submit" class="btn btn-primary float-right ajapaik w-50 ajp-email-login-button">
-        {% trans "Log in" %}
-    </button>
-</form>
+
+    <div class="ajp-login-divider" aria-hidden="true"></div>
+
+    {% with suffix=id_suffix|default:"" %}
+        <form method="post" action="{% url 'account_login' %}" class="form ajp-login-form">
+            {% csrf_token %}
+            <div class="ajp-login-field">
+                <label class="sr-only" for="id-login{{ suffix }}">{% trans "E-mail address" %}</label>
+                <input class="form-control ajp-login-input" id="id-login{{ suffix }}" maxlength="254" name="login"
+                       placeholder="{% trans 'E-mail address' %}" required="required" type="text" autocomplete="username">
+            </div>
+            <div class="ajp-login-field">
+                <label class="sr-only" for="id-password{{ suffix }}">{% trans "Password" %}</label>
+                <input class="form-control ajp-login-input" id="id-password{{ suffix }}" name="password"
+                       placeholder="{% trans 'Password' %}" required="required" type="password" autocomplete="current-password">
+            </div>
+            <input name="next" type="hidden" value="{% if next %}{{ next }}{% else %}{{ request.get_full_path }}{% endif %}">
+            <button type="submit" class="btn btn-block ajp-email-login-button ajp-login-submit-btn">
+                {% trans "Log in" %}
+            </button>
+            {% if not hide_registration %}
+                <div class="ajp-login-register-row">
+                    <a id="ajp-email-register-button{{ suffix }}" class="ajp-login-register-link" href="{% url 'account_signup' %}">
+                        {% trans "Register with e-mail" %}
+                    </a>
+                </div>
+            {% endif %}
+        </form>
+    {% endwith %}
+</div>

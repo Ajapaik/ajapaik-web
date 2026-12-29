@@ -19,134 +19,246 @@
             window.userLon = Number.parseFloat(getQueryParameterByName('lon'));
         }
 
+        const HIGH_ACCURACY_GEO_OPTIONS = {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0,
+        };
+        const FAST_GEO_OPTIONS = {
+            enableHighAccuracy: false,
+            timeout: 3000,
+            maximumAge: 120000,
+        };
+        const LOCATION_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+        const SIGNIFICANT_DISTANCE_METERS = 30;
+        const LOCATION_STATUS_CONFIG = {
+            detecting: {
+                showSpinner: true,
+                showIcon: false,
+                disableRefresh: true,
+                spinRefresh: false,
+                defaultMessage: 'Detecting location...',
+            },
+            refreshing: {
+                showSpinner: true,
+                showIcon: false,
+                disableRefresh: true,
+                spinRefresh: true,
+                defaultMessage: 'Refreshing location...',
+            },
+            found: {
+                showSpinner: false,
+                showIcon: true,
+                disableRefresh: false,
+                spinRefresh: false,
+                defaultMessage: 'Showing nearest photos to your location',
+            },
+            error: {
+                showSpinner: false,
+                showIcon: false,
+                disableRefresh: false,
+                spinRefresh: false,
+                defaultMessage: 'Could not determine location. Check GPS permissions.',
+            },
+        };
+
+        const translateText = function (message) {
+            return typeof gettext === 'function' ? gettext(message) : message;
+        };
+
         const updateLocationStatus = function (status, customText) {
             const bar = $('#ajp-rephoto-location-bar');
-            const spinner = $('#ajp-location-spinner');
-            const icon = $('#ajp-location-status-icon');
-            const textEl = $('#ajp-location-status-text');
-            const btn = $('#ajp-btn-refresh-location');
-            const refreshIcon = $('#ajp-refresh-icon');
-
-            if (!bar.length) return;
-
-            if (status === 'detecting') {
-                bar.removeClass('d-none');
-                spinner.removeClass('d-none');
-                icon.addClass('d-none');
-                textEl.text(customText || (typeof gettext === 'function' ? gettext('Detecting location...') : 'Tuvastan asukohta...'));
-                btn.prop('disabled', true).addClass('disabled');
-                refreshIcon.removeClass('ajp-spin-icon');
-            } else if (status === 'refreshing') {
-                bar.removeClass('d-none');
-                spinner.removeClass('d-none');
-                icon.addClass('d-none');
-                textEl.text(customText || (typeof gettext === 'function' ? gettext('Refreshing location...') : 'Uuendan asukohta...'));
-                btn.prop('disabled', true).addClass('disabled');
-                refreshIcon.addClass('ajp-spin-icon');
-            } else if (status === 'found') {
-                bar.removeClass('d-none');
-                spinner.addClass('d-none');
-                icon.removeClass('d-none');
-                textEl.text(customText || (typeof gettext === 'function' ? gettext('Showing nearest photos to your location') : 'Lähimad fotod Sinu asukohale'));
-                btn.prop('disabled', false).removeClass('disabled');
-                refreshIcon.removeClass('ajp-spin-icon');
-            } else if (status === 'error') {
-                bar.removeClass('d-none');
-                spinner.addClass('d-none');
-                icon.addClass('d-none');
-                textEl.text(customText || (typeof gettext === 'function' ? gettext('Could not determine location. Check GPS permissions.') : 'Asukohta ei leitud. Kontrolli GPS-luba.'));
-                btn.prop('disabled', false).removeClass('disabled');
-                refreshIcon.removeClass('ajp-spin-icon');
-            } else if (status === 'hide') {
-                bar.addClass('d-none');
+            if (!bar.length) {
+                return;
             }
+            if (status === 'hide') {
+                bar.addClass('d-none');
+                return;
+            }
+            const config = LOCATION_STATUS_CONFIG[status];
+            if (!config) {
+                return;
+            }
+            bar.removeClass('d-none');
+            $('#ajp-location-spinner').toggleClass('d-none', !config.showSpinner);
+            $('#ajp-location-status-icon').toggleClass('d-none', !config.showIcon);
+            $('#ajp-location-status-text').text(
+                customText || translateText(config.defaultMessage),
+            );
+            $('#ajp-btn-refresh-location')
+                .prop('disabled', config.disableRefresh)
+                .toggleClass('disabled', config.disableRefresh);
+            $('#ajp-refresh-icon').toggleClass('ajp-spin-icon', config.spinRefresh);
+        };
+
+        const showTemporaryLocationMessage = function (message) {
+            updateLocationStatus('found', translateText(message));
+            setTimeout(function () {
+                if (window.order1 === 'closest' && window.userLat) {
+                    updateLocationStatus('found');
+                }
+            }, 2500);
         };
 
         window.saveUserLocationCache = function (lat, lon) {
-            if (lat === null || lon === null || isNaN(lat) || isNaN(lon)) return;
+            const parsedLat = Number.parseFloat(lat);
+            const parsedLon = Number.parseFloat(lon);
+            if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLon)) {
+                return;
+            }
+            const now = Date.now();
             try {
                 localStorage.setItem(
                     'ajp_last_location',
-                    JSON.stringify({
-                        lat: parseFloat(lat),
-                        lon: parseFloat(lon),
-                        time: Date.now(),
-                    }),
+                    JSON.stringify({ lat: parsedLat, lon: parsedLon, time: now }),
                 );
-            } catch (e) {}
+            } catch (e) {
+                // Ignore localStorage restrictions
+            }
             try {
+                const cookieValue = encodeURIComponent(
+                    parsedLat.toFixed(6) + ',' + parsedLon.toFixed(6) + ',' + now,
+                );
                 document.cookie =
                     'ajp_last_loc=' +
-                    encodeURIComponent(
-                        parseFloat(lat).toFixed(6) +
-                            ',' +
-                            parseFloat(lon).toFixed(6) +
-                            ',' +
-                            Date.now(),
-                    ) +
+                    cookieValue +
                     '; path=/; max-age=' +
-                    60 * 60 * 24 * 7 +
+                    LOCATION_COOKIE_MAX_AGE_SECONDS +
                     '; SameSite=Lax';
-            } catch (e) {}
+            } catch (e) {
+                // Ignore cookie write restrictions
+            }
         };
 
         window.calculateDistanceMeters = function (lat1, lon1, lat2, lon2) {
-            const R = 6371e3;
-            const φ1 = (lat1 * Math.PI) / 180;
-            const φ2 = (lat2 * Math.PI) / 180;
-            const Δφ = ((lat2 - lat1) * Math.PI) / 180;
-            const Δλ = ((lon2 - lon1) * Math.PI) / 180;
-            const a =
-                Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-                Math.cos(φ1) * Math.cos(φ2) * Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            return R * c;
+            const earthRadiusMeters = 6371e3;
+            const lat1Rad = (lat1 * Math.PI) / 180;
+            const lat2Rad = (lat2 * Math.PI) / 180;
+            const deltaLatRad = ((lat2 - lat1) * Math.PI) / 180;
+            const deltaLonRad = ((lon2 - lon1) * Math.PI) / 180;
+            const haversine =
+                Math.sin(deltaLatRad / 2) * Math.sin(deltaLatRad / 2) +
+                Math.cos(lat1Rad) *
+                    Math.cos(lat2Rad) *
+                    Math.sin(deltaLonRad / 2) *
+                    Math.sin(deltaLonRad / 2);
+            const centralAngle =
+                2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+            return earthRadiusMeters * centralAngle;
+        };
+
+        const syncFrontpageLocationUi = function () {
+            if (typeof syncStateToUrl === 'function') {
+                syncStateToUrl();
+            }
+            if (typeof syncFilteringHighlights === 'function') {
+                syncFilteringHighlights();
+            }
         };
 
         window.refreshUserLocation = function () {
             updateLocationStatus('refreshing');
-            if (typeof window.getGeolocation === 'function') {
-                window.getGeolocation(
-                    function (location) {
-                        $('#ajp-loading-overlay').hide();
-                        $('#ajp-geolocation-error').hide();
-                        window.userLat = location.coords.latitude;
-                        window.userLon = location.coords.longitude;
-                        window.userLocationIsCached = false;
-                        window.saveUserLocationCache(window.userLat, window.userLon);
-                        window.showPhotos = true;
-                        window.order1 = 'closest';
-                        updateLocationStatus(
-                            'found',
-                            typeof gettext === 'function'
-                                ? gettext('Location updated!')
-                                : 'Asukoht uuendatud!',
-                        );
-                        setTimeout(function () {
-                            if (window.order1 === 'closest' && window.userLat) {
-                                updateLocationStatus('found');
-                            }
-                        }, 2500);
-                        if (typeof syncStateToUrl === 'function') syncStateToUrl();
-                        if (typeof syncFilteringHighlights === 'function') syncFilteringHighlights();
-                        if (typeof window.updateFrontpagePhotosAsync === 'function') {
-                            window.updateFrontpagePhotosAsync();
-                        }
-                    },
-                    function (err) {
-                        $('#ajp-loading-overlay').hide();
-                        console.warn('Geolocation error:', err);
-                        updateLocationStatus('error');
-                    },
-                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 },
-                );
+            if (typeof window.getGeolocation !== 'function') {
+                return;
             }
+            window.getGeolocation(
+                function (location) {
+                    $('#ajp-loading-overlay').hide();
+                    $('#ajp-geolocation-error').hide();
+                    window.userLat = location.coords.latitude;
+                    window.userLon = location.coords.longitude;
+                    window.userLocationIsCached = false;
+                    window.saveUserLocationCache(window.userLat, window.userLon);
+                    window.showPhotos = true;
+                    window.order1 = 'closest';
+                    showTemporaryLocationMessage('Location updated!');
+                    syncFrontpageLocationUi();
+                    if (typeof window.updateFrontpagePhotosAsync === 'function') {
+                        window.updateFrontpagePhotosAsync();
+                    }
+                },
+                function (err) {
+                    $('#ajp-loading-overlay').hide();
+                    console.warn('Geolocation error:', err);
+                    updateLocationStatus('error');
+                },
+                HIGH_ACCURACY_GEO_OPTIONS,
+            );
         };
 
         $(document).on('click', '#ajp-btn-refresh-location', function (e) {
             e.preventDefault();
             window.refreshUserLocation();
         });
+
+        const restoreCachedLocationFromStorage = function () {
+            if (window.userLat && window.userLon) {
+                return;
+            }
+            try {
+                const cachedLocStr = localStorage.getItem('ajp_last_location');
+                if (!cachedLocStr) {
+                    return;
+                }
+                const cachedLoc = JSON.parse(cachedLocStr);
+                if (cachedLoc && cachedLoc.lat && cachedLoc.lon) {
+                    window.userLat = cachedLoc.lat;
+                    window.userLon = cachedLoc.lon;
+                    window.userLocationIsCached = true;
+                    window.saveUserLocationCache(window.userLat, window.userLon);
+                    if (typeof window.updateFrontpagePhotosAsync === 'function') {
+                        window.updateFrontpagePhotosAsync();
+                    }
+                }
+            } catch (e) {
+                // Ignore localStorage parse or access errors
+            }
+        };
+
+        const applyFreshRephotoLocation = function (location) {
+            $('#ajp-loading-overlay').hide();
+            $('#ajp-geolocation-error').hide();
+            const newLat = location.coords.latitude;
+            const newLon = location.coords.longitude;
+            const prevLat = window.userLat;
+            const prevLon = window.userLon;
+            const wasCached = window.userLocationIsCached;
+
+            window.userLat = newLat;
+            window.userLon = newLon;
+            window.userLocationIsCached = false;
+            window.saveUserLocationCache(newLat, newLon);
+
+            const movedSignificantDistance =
+                !wasCached ||
+                !prevLat ||
+                !prevLon ||
+                window.calculateDistanceMeters(prevLat, prevLon, newLat, newLon) >=
+                    SIGNIFICANT_DISTANCE_METERS;
+
+            window.showPhotos = true;
+            window.order1 = 'closest';
+            showTemporaryLocationMessage('Location confirmed!');
+            syncFrontpageLocationUi();
+
+            // Only reload photo grid if location changed significantly (>30m) or was not previously loaded
+            if (
+                movedSignificantDistance &&
+                typeof window.updateFrontpagePhotosAsync === 'function'
+            ) {
+                window.updateFrontpagePhotosAsync();
+            }
+        };
+
+        const handleRephotoLocationError = function (err) {
+            $('#ajp-loading-overlay').hide();
+            console.warn('Geolocation error:', err);
+            if (!window.userLat || !window.userLon) {
+                updateLocationStatus('error');
+            } else if (window.userLocationIsCached) {
+                updateLocationStatus('found', translateText('Showing last known location'));
+            }
+        };
 
         if (getQueryParameterByName('mode') === 'rephoto') {
             window.order1 = 'closest';
@@ -169,31 +281,12 @@
                 window.updateModeSelection(true);
             }
 
-            // Check if coordinates were missing from initial page render, try localStorage fallback
-            if (!window.userLat || !window.userLon) {
-                try {
-                    const cachedLocStr = localStorage.getItem('ajp_last_location');
-                    if (cachedLocStr) {
-                        const cachedLoc = JSON.parse(cachedLocStr);
-                        if (cachedLoc && cachedLoc.lat && cachedLoc.lon) {
-                            window.userLat = cachedLoc.lat;
-                            window.userLon = cachedLoc.lon;
-                            window.userLocationIsCached = true;
-                            window.saveUserLocationCache(window.userLat, window.userLon);
-                            if (typeof window.updateFrontpagePhotosAsync === 'function') {
-                                window.updateFrontpagePhotosAsync();
-                            }
-                        }
-                    }
-                } catch (e) {}
-            }
+            restoreCachedLocationFromStorage();
 
             if (window.userLocationIsCached) {
                 updateLocationStatus(
                     'detecting',
-                    typeof gettext === 'function'
-                        ? gettext('Showing last known area · Refining...')
-                        : 'Viimane teadaolev piirkond · Täpsustan...',
+                    translateText('Showing last known area · Refining...'),
                 );
             } else if (!window.userLat || !window.userLon) {
                 window.useButtonLink = false;
@@ -202,89 +295,18 @@
                 updateLocationStatus('found');
             }
 
-            // Two-step geolocation: first fast cached fix if needed, then high-accuracy
+            // Two-step geolocation: first fast cached fix if available, then active high-accuracy GPS
             if (typeof window.getGeolocation === 'function') {
-                const handleFreshLocation = function (location) {
-                    $('#ajp-loading-overlay').hide();
-                    $('#ajp-geolocation-error').hide();
-                    const newLat = location.coords.latitude;
-                    const newLon = location.coords.longitude;
-
-                    const prevLat = window.userLat;
-                    const prevLon = window.userLon;
-                    const wasCached = window.userLocationIsCached;
-
-                    window.userLat = newLat;
-                    window.userLon = newLon;
-                    window.userLocationIsCached = false;
-                    window.saveUserLocationCache(newLat, newLon);
-
-                    let movedSignificantDistance = true;
-                    if (wasCached && prevLat && prevLon) {
-                        const distMeters = window.calculateDistanceMeters(
-                            prevLat,
-                            prevLon,
-                            newLat,
-                            newLon,
-                        );
-                        if (distMeters < 30) {
-                            movedSignificantDistance = false;
-                        }
-                    }
-
-                    window.showPhotos = true;
-                    window.order1 = 'closest';
-                    updateLocationStatus(
-                        'found',
-                        typeof gettext === 'function'
-                            ? gettext('Location confirmed!')
-                            : 'Asukoht kinnitatud!',
-                    );
-                    setTimeout(function () {
-                        if (window.order1 === 'closest' && window.userLat) {
-                            updateLocationStatus('found');
-                        }
-                    }, 2500);
-
-                    if (typeof syncStateToUrl === 'function') syncStateToUrl();
-                    if (typeof syncFilteringHighlights === 'function') syncFilteringHighlights();
-
-                    // Only reload photo grid if location changed significantly (>30m) or wasn't previously loaded
-                    if (
-                        movedSignificantDistance &&
-                        typeof window.updateFrontpagePhotosAsync === 'function'
-                    ) {
-                        window.updateFrontpagePhotosAsync();
-                    }
-                };
-
-                const handleLocationError = function (err) {
-                    $('#ajp-loading-overlay').hide();
-                    console.warn('Geolocation error:', err);
-                    if (!window.userLat || !window.userLon) {
-                        updateLocationStatus('error');
-                    } else if (window.userLocationIsCached) {
-                        updateLocationStatus(
-                            'found',
-                            typeof gettext === 'function'
-                                ? gettext('Showing last known location')
-                                : 'Kuvatakse viimane teadaolev asukoht',
-                        );
-                    }
-                };
-
-                // Fast check with maximumAge to return immediately if OS has recent location
                 window.getGeolocation(
-                    handleFreshLocation,
+                    applyFreshRephotoLocation,
                     function () {
-                        // Fall back to high accuracy active GPS query
-                        window.getGeolocation(handleFreshLocation, handleLocationError, {
-                            enableHighAccuracy: true,
-                            timeout: 15000,
-                            maximumAge: 0,
-                        });
+                        window.getGeolocation(
+                            applyFreshRephotoLocation,
+                            handleRephotoLocationError,
+                            HIGH_ACCURACY_GEO_OPTIONS,
+                        );
                     },
-                    { enableHighAccuracy: false, timeout: 3000, maximumAge: 120000 },
+                    FAST_GEO_OPTIONS,
                 );
             }
         }
@@ -969,14 +991,13 @@
         };
         window.startSuggestionLocation = function (photoId) {
             let id = photoId ?? window.currentlySelectedPhotoId;
-            if (window.albumId) {
-                window.open(
-                    '/geotag/?album=' + window.albumId + '&photo=' + id,
-                    '_blank',
-                );
-            } else {
-                window.open('/geotag/?photo=' + id, '_blank');
+            const targetUrl = window.albumId
+                ? '/geotag/?album=' + window.albumId + '&photo=' + id
+                : '/geotag/?photo=' + id;
+            if (window.requireAuthForUrl?.(targetUrl, 'geotag') === false) {
+                return;
             }
+            window.open(targetUrl, '_blank');
         };
         window.stopSuggestionLocation = function () {
             $('#ajp-geotagging-container').hide();
@@ -1163,7 +1184,7 @@
                     function () {
                         updateLocationStatus('error');
                     },
-                    { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+                    HIGH_ACCURACY_GEO_OPTIONS,
                 );
             } else {
                 updateLocationStatus('found');
@@ -1247,12 +1268,20 @@
         $(document).on('click', '.ajp-album-selection-map-button', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            window.location.href = $(this).attr('data-href');
+            const targetUrl = $(this).attr('data-href');
+            if (window.requireAuthForUrl?.(targetUrl, 'map') === false) {
+                return;
+            }
+            window.location.href = targetUrl;
         });
         $(document).on('click', '.ajp-album-selection-game-button', function (e) {
             e.preventDefault();
             e.stopPropagation();
-            window.location.href = $(this).attr('data-href');
+            const targetUrl = $(this).attr('data-href');
+            if (window.requireAuthForUrl?.(targetUrl, 'geotag') === false) {
+                return;
+            }
+            window.location.href = targetUrl;
         });
         $('#ajp-mode-select')
             .find('a')
@@ -1302,7 +1331,7 @@
                                     syncStateToUrl();
                                     syncFilteringHighlights();
                                     updateModeSelection();
-                                }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+                                }, HIGH_ACCURACY_GEO_OPTIONS);
                             }
                         } else {
                             updateLocationStatus('found');

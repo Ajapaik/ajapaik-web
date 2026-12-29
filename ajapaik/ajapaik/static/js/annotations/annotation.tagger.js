@@ -92,6 +92,10 @@ var ObjectTagger = {
         disableMovingBetweenPictures();
     },
     toggleCropping: function (isNotOpeningPopoverOnDrawEnd) {
+        if (typeof userIsSocialConnected !== 'undefined' && !userIsSocialConnected && window.openAuthModal) {
+            window.openAuthModal('contribute');
+            return;
+        }
         if (this.isInCropMode) {
             this.stopCropping();
         } else {

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import logging
 import os
 import re
 from contextlib import closing
@@ -78,6 +79,8 @@ from sorl.thumbnail import delete, get_thumbnail
 
 from ajapaik.ajapaik.phash import phash
 from ajapaik.utils import angle_diff, average_angle
+
+logger = logging.getLogger(__name__)
 
 # Implement count estimate as custom function per
 # https://wiki.postgresql.org/wiki/Count_estimate
@@ -363,6 +366,9 @@ class Album(Model):
             return f"{self.name} ({_('b.')} {self.date_of_birth!s})"
 
         return self.name
+
+    def get_absolute_url(self):
+        return f"{reverse('frontpage')}?album={self.id}"
 
     def save(self, *args, update_fields=None, force_insert=False, **kwargs):
         # We should not have such complex logic in save methods, because currently we perform save multiple times
@@ -1287,6 +1293,9 @@ class Photo(Model):
     def absolute_url(self):
         return reverse("photo", args=(self.id, self.get_pseudo_slug))
 
+    def get_absolute_url(self):
+        return self.absolute_url
+
     @cached_property
     def get_pseudo_slug(self):
         slug = get_pseudo_slug_for_photo(
@@ -1323,14 +1332,24 @@ class Photo(Model):
                     break
 
         if lat and lon:
-            cached_response = GoogleMapsReverseGeocode.objects.filter(
-                lat=f"{lat:.5f}", lon=f"{lon:.5f}"
-            ).first()
-            if cached_response and cached_response.response.get("status") == "OK":
-                results = cached_response.response.get("results", [])
-                if len(results) > 0:
-                    most_accurate_result = results[0]
-                    self.address = most_accurate_result["formatted_address"]
+            try:
+                cached_response = GoogleMapsReverseGeocode.objects.filter(
+                    lat=f"{lat:.5f}", lon=f"{lon:.5f}"
+                ).first()
+                if cached_response and cached_response.response:
+                    resp = cached_response.response
+                    if isinstance(resp, str):
+                        try:
+                            resp = json.loads(resp)
+                        except Exception:
+                            resp = {}
+                    if isinstance(resp, dict) and resp.get("status") == "OK":
+                        results = resp.get("results", [])
+                        if len(results) > 0:
+                            most_accurate_result = results[0]
+                            self.address = most_accurate_result.get("formatted_address")
+            except Exception:
+                pass
 
     def set_backside(self, opposite):
         self.front_of = opposite
@@ -2091,8 +2110,14 @@ class GoogleMapsReverseGeocode(Model):
         db_table = "project_googlemapsreversegeocode"
 
     def __str__(self):
-        if self.response.get("results"):
-            location = self.response.get("results")[0].get("formatted_address")
+        resp = self.response
+        if isinstance(resp, str):
+            try:
+                resp = json.loads(resp)
+            except Exception:
+                resp = {}
+        if isinstance(resp, dict) and resp.get("results"):
+            location = resp.get("results")[0].get("formatted_address")
             return f"{location};{self.lat};{self.lon}"
         else:
             return f"{self.lat};{self.lon}"
@@ -2416,6 +2441,17 @@ class Profile(Model):
 
     class Meta:
         db_table = "project_profile"
+
+    def save(self, *args, **kwargs):
+        from ajapaik.ajapaik.user_middleware import is_shared_anonymous_user_id
+
+        if not self._state.adding and is_shared_anonymous_user_id(self.user_id):
+            logger.warning(
+                "Blocked write to shared read-only anonymous profile (user_id=%s)",
+                self.user_id,
+            )
+            return
+        super().save(*args, **kwargs)
 
     @property
     def id(self):
