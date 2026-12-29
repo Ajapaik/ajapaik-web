@@ -2,97 +2,411 @@
     display: none;
 }
 
-#ajp-dater-panel > .card-body > .card {
-    border: none;
+#ajp-dater-panel {
+    width: 100%;
+    max-width: 580px;
+    margin: 6px 15px;
+    background-color: #ffffff;
+    border: 1px solid #cfd4dc;
+    border-radius: 6px;
+    box-shadow: 0 2px 10px rgba(28, 29, 33, 0.08);
+    overflow: hidden;
+    position: relative;
 }
 
-#ajp-dater-form {
-    max-width: 400px;
+.ajp-dater-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e5e7eb;
+    background-color: #fafafa;
 }
 
-#ajp-dater-input {
-    max-width: 50%;
+.ajp-dater-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
 }
 
-#ajp-dater-input,
-#ajp-dater-panel,
-#ajp-dater-panel > .card-body > .card,
-#ajp-dater-form > .form-control > input,
-#ajp-dater-form > .btn-group > button {
-    border-radius : 0;
+.ajp-dater-title-icon {
+    font-size: 20px;
+    color: #1c1d21;
 }
 
-#ajp-dater-close-tutorial-button {
-    top: -10px;
-    right: -20px;
+.ajp-dater-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: #1c1d21;
 }
 
-#ajp-dater-close-tutorial-button,
-#ajp-dater-open-tutorial-button {
-    border-radius: 50%;
-    position: absolute;
-    color: white;
-    height: 24px;
-    width: 24px;
-    border: none;
+.ajp-dater-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.ajp-dater-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
     padding: 0;
-    background-color: rgba(0, 0, 0, .8);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: #4b5563;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-#ajp-dater-open-tutorial-button {
-    top: 10px;
-    right: 10px;
-    display: none;
+.ajp-dater-icon-btn:hover,
+.ajp-dater-icon-btn:focus-visible {
+    background-color: #f3f4f6;
+    color: #1c1d21;
+    outline: none;
 }
 
-#ajp-dater-feedback {
-    font-size: 36px;
-    font-weight: bold;
-    margin-bottom: 10px;
+.ajp-dater-icon-btn .material-icons {
+    font-size: 20px;
 }
 
-#ajp-dater-comment {
-    margin-bottom: 10px;
-    border-radius: 0;
+.ajp-dater-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
 }
 
 #ajp-dater-previous-datings-card {
     display: none;
 }
 
-#ajp-dater-previous-datings-card > div > i,
-#ajp-dater-anonymous-user-card > i {
+.ajp-dater-previous-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ajp-dater-previous-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    background-color: #f9fafb;
+}
+
+.ajp-dater-previous-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.ajp-dater-previous-headline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px;
+    font-size: 15px;
+    line-height: 1.4;
+}
+
+.ajp-dater-previous-author {
+    font-weight: 600;
+    color: #1c1d21;
+}
+
+.ajp-dater-previous-date {
+    color: #111827;
+}
+
+.ajp-dater-previous-comment {
+    font-size: 14px;
+    font-style: italic;
+    color: #4b5563;
+    overflow-wrap: break-word;
+}
+
+.ajp-dater-confirm-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 5px 10px;
+    border: 1px solid #cfd4dc;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #374151;
+    font-size: 14px;
+    font-weight: 600;
     cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ajp-dater-confirm-button .material-icons {
+    font-size: 17px;
+}
+
+.ajp-dater-confirm-button:hover,
+.ajp-dater-confirm-button:focus-visible {
+    border-color: #1c1d21;
+    color: #1c1d21;
+    background-color: #f3f4f6;
+    outline: none;
+}
+
+.ajp-dater-confirm-button.done {
+    border-color: #2563eb;
+    background-color: #eff6ff;
+    color: #1d4ed8;
+}
+
+.ajp-dater-tutorial {
+    position: relative;
+    padding: 12px 40px 12px 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    background-color: #f8f9fa;
+    font-size: 15px;
+    color: #374151;
+}
+
+.ajp-dater-tutorial-close {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 28px;
+    height: 28px;
+}
+
+.ajp-dater-tutorial-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ajp-dater-tutorial-list li {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.ajp-dater-tutorial-label {
+    color: #374151;
+    line-height: 1.4;
+}
+
+.ajp-dater-tutorial-example {
+    display: inline-block;
+    align-self: flex-start;
+    padding: 2px 8px;
+    border-radius: 3px;
+    background-color: #ffffff;
+    border: 1px solid #e5e7eb;
+    color: #1c1d21;
+    font-size: 14px;
 }
 
 #ajp-dater-anonymous-user-card {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
 }
 
 #ajp-dater-anonymous-user-card > span {
-    bottom: 6px;
-    left: 10px;
+    display: none;
 }
 
-#ajp-dater-panel,
-#ajp-dater-tutorial-card,
-section.ajp-map-dating-range-slider input::-webkit-slider-thumb,
-section.ajp-map-dating-range-slider input::-moz-range-thumb,
-section.ajp-map-dating-range-slider input::-moz-range-track,
-#ajp-dater-anonymous-user-card > span,#ajp-photo-modal-start-dating-button,
-.ajp-dater-confirm-button,
-section.ajp-map-dating-range-slider {
-    position: relative;
+.ajp-dater-login-btn {
+    padding: 6px 16px;
+    height: auto;
+    border-radius: 6px;
+    font-size: 15px;
 }
 
-#ajp-dater-tutorial-card > span > ul {
-    list-style-type: none;
+#ajp-dater-feedback-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid #bbf7d0;
+    border-radius: 4px;
+    background-color: #f0fdf4;
+    color: #166534;
+    font-size: 15px;
+}
+
+.ajp-dater-status-icon {
+    font-size: 20px;
+    color: #16a34a;
+    margin-top: 2px;
+}
+
+.ajp-dater-status-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ajp-dater-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    margin: 0;
+}
+
+.ajp-dater-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+#ajp-dater-input.ajp-dater-input {
+    flex: 1 1 auto;
+    height: 42px;
+    padding: 8px 12px;
+    border: 1px solid #cfd4dc;
+    border-radius: 6px;
+    font-size: 16px;
+    color: #1c1d21;
+    background-color: #ffffff;
+    box-shadow: none;
+}
+
+#ajp-dater-input.ajp-dater-input:focus {
+    border-color: #1c1d21;
+    box-shadow: 0 0 0 2px rgba(28, 29, 33, 0.12);
+}
+
+#ajp-dater-input.ajp-dater-input.is-invalid {
+    border-color: #dc2626;
+    box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.12);
+}
+
+.ajp-dater-comment-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 42px;
+    height: 42px;
     padding: 0;
+    border: 1px solid #cfd4dc;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #4b5563;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-#ajp-dater-toggle-comment-button {
-    border: none;
-    background: none;
+.ajp-dater-comment-toggle:hover,
+.ajp-dater-comment-toggle:focus-visible,
+.ajp-dater-comment-toggle.is-active {
+    border-color: #1c1d21;
+    background-color: #f3f4f6;
+    color: #1c1d21;
+    outline: none;
+}
+
+.ajp-dater-comment-toggle .material-icons {
+    font-size: 20px;
+}
+
+#ajp-dater-feedback.ajp-dater-feedback {
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 4px;
+    background-color: #f3f4f6;
+    color: #1c1d21;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+#ajp-dater-feedback.ajp-dater-feedback:empty {
+    display: none;
+}
+
+#ajp-dater-feedback.ajp-dater-feedback-error {
+    border-color: #fecaca;
+    background-color: #fef2f2;
+    color: #b91c1c;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+#ajp-dater-comment.ajp-dater-comment {
+    height: 40px;
+    padding: 8px 12px;
+    border: 1px solid #cfd4dc;
+    border-radius: 6px;
+    font-size: 15px;
+    color: #1c1d21;
+    box-shadow: none;
+}
+
+#ajp-dater-comment.ajp-dater-comment:focus {
+    border-color: #1c1d21;
+    box-shadow: 0 0 0 2px rgba(28, 29, 33, 0.12);
+}
+
+.ajp-dater-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+}
+
+.ajp-dater-cancel-btn,
+.ajp-dater-submit-btn {
+    height: 40px;
+    padding: 0 18px;
+    border-radius: 6px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ajp-dater-cancel-btn {
+    border: 1px solid #cfd4dc;
+    background-color: #ffffff;
+    color: #374151;
+}
+
+.ajp-dater-cancel-btn:hover,
+.ajp-dater-cancel-btn:focus-visible {
+    border-color: #9ca3af;
+    background-color: #f3f4f6;
+    color: #1c1d21;
+}
+
+.ajp-dater-submit-btn {
+    border: 1px solid #1c1d21;
+    background-color: #1c1d21;
+    color: #ffffff;
+}
+
+.ajp-dater-submit-btn:hover,
+.ajp-dater-submit-btn:focus-visible {
+    border-color: #343a40;
+    background-color: #343a40;
+    color: #ffffff;
 }
 
 #ajp-photoview-start-dating-button {
@@ -104,17 +418,37 @@ section.ajp-map-dating-range-slider {
     margin-bottom: 4px;
 }
 
-#ajp-dater-feedback-card {
-    display: none;
+#ajp-photo-modal-start-dating-button,
+section.ajp-map-dating-range-slider,
+section.ajp-map-dating-range-slider input::-webkit-slider-thumb,
+section.ajp-map-dating-range-slider input::-moz-range-thumb,
+section.ajp-map-dating-range-slider input::-moz-range-track {
+    position: relative;
 }
 
-.ajp-dater-confirm-button {
-    top: 5px;
-    left: 5px;
+@media (max-width: 576px) {
+    #ajp-dater-panel {
+        margin: 6px 10px;
+    }
+
+    .ajp-dater-actions {
+        justify-content: stretch;
+    }
+
+    .ajp-dater-cancel-btn,
+    .ajp-dater-submit-btn {
+        flex: 1 1 50%;
+    }
 }
 
-.ajp-dater-confirm-button.done {
-    color: #007fff;
+@media (prefers-reduced-motion: reduce) {
+    .ajp-dater-icon-btn,
+    .ajp-dater-confirm-button,
+    .ajp-dater-comment-toggle,
+    .ajp-dater-cancel-btn,
+    .ajp-dater-submit-btn {
+        transition: none;
+    }
 }
 
 section.ajp-map-dating-range-slider {

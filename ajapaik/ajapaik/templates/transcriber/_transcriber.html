@@ -39,6 +39,10 @@
         };
 
         transcriberButtonClick = function(button) {
+            if (!userIsSocialConnected && window.openAuthModal) {
+                window.openAuthModal('transcribe');
+                return;
+            }
             if ($('#ajp-transcriber-container').is(':visible')) {
                 gtag('event', 'close_transcriber', {
                     'category': 'Photoview',

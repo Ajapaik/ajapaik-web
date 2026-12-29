@@ -362,13 +362,21 @@
                 });
     $(document).on('click', '#ajp-photoview-header-game-button', function () {
         const albumId = $('#id_album').val(),
-            gameURL = "{% url 'game' %}";
-        window.location.href = gameURL + '?album=' + albumId;
+            gameURL = "{% url 'game' %}",
+            targetUrl = gameURL + '?album=' + albumId;
+        if (window.requireAuthForUrl?.(targetUrl, 'geotag') === false) {
+            return;
+        }
+        window.location.href = targetUrl;
     });
     $(document).on('click', '#ajp-photoview-header-map-button', function () {
         const albumId = $('#id_album').val(),
-            mapURL = "{% url 'map' %}";
-        window.location.href = mapURL + '?album=' + albumId;
+            mapURL = "{% url 'map' %}",
+            targetUrl = mapURL + '?album=' + albumId;
+        if (window.requireAuthForUrl?.(targetUrl, 'map') === false) {
+            return;
+        }
+        window.location.href = targetUrl;
     });
     $(document).on('click', '.ajp-close-rephoto-overlay-button', function (e) {
         e.stopPropagation();
@@ -402,11 +410,13 @@
         window.startSuggestionLocation();
     });
     window.startSuggestionLocation = function () {
-        if (window.albumId) {
-            window.open('/geotag/?album=' + window.albumId + '&photo=' + window.currentlyOpenPhotoId, '_blank');
-        } else {
-            window.open('/geotag/?photo=' + window.currentlyOpenPhotoId, '_blank');
+        const targetUrl = window.albumId
+            ? '/geotag/?album=' + window.albumId + '&photo=' + window.currentlyOpenPhotoId
+            : '/geotag/?photo=' + window.currentlyOpenPhotoId;
+        if (window.requireAuthForUrl?.(targetUrl, 'geotag') === false) {
+            return;
         }
+        window.open(targetUrl, '_blank');
     };
     window.stopSuggestionLocation = function () {
         $('#ajp-photoview-container').show();

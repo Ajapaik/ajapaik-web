@@ -17,7 +17,7 @@
         <a id="ajp-start-dating-button" data-id="{{ photo.id }}"
            title="{% trans "Date this image" %}" href="#">
             <span class="material-icons notranslate ajp-text-gray ajp-icon-36">event</span>
-            <span id="ajp-photoview-datings-count" class="badge">{{ datings_count }}</span>
+            <span id="ajp-photoview-datings-count" class="badge">{% if datings_count %}{{ datings_count }}{% endif %}</span>
         </a>
         {% trans 'Date' %}
     </div>
@@ -280,6 +280,10 @@
         const categorizeScene = $('#ajp-categorize-scene');
 
         categorizeScene.on('click', function() {
+            if (!userIsSocialConnected && window.openAuthModal) {
+                window.openAuthModal('contribute');
+                return;
+            }
             let id = categorizeScene.attr('aria-describedby');
             if (id && $('#' + id).length > 0) {
                 fetchPhotoSuggestions().then(function(json) {
@@ -296,6 +300,10 @@
 
         const editPicture = $('#ajp-edit-picture');
         editPicture.on('click', function() {
+            if (!userIsSocialConnected && window.openAuthModal) {
+                window.openAuthModal('contribute');
+                return;
+            }
             let id = editPicture.attr('aria-describedby');
             if (id && $('#' + id).length > 0) {
                 $('#ajp-modal-photo').removeClass();
@@ -335,6 +343,16 @@
 
         $('#ajp-start-dating-button').click(function(e) {
             e.preventDefault();
+
+            const hasPreviousDatings = Array.isArray(window.previousDatings) && window.previousDatings.length > 0;
+            if (!userIsSocialConnected && !hasPreviousDatings) {
+                if (window.openAuthModal) {
+                    window.openAuthModal('add-dating');
+                } else {
+                    window.openLoginModal('add-dating');
+                }
+                return;
+            }
 
             if ($('#ajp-dater-container').is(':visible')) {
                 gtag('event', 'close_dater', {
@@ -387,7 +405,7 @@
                 url: "{% url 'get_datings' photo.id %}",
                 success: function(result) {
                     $('#ajp-dater-container').data('AjapaikDater').buildPreviousDatingsDiv(result.datings);
-                    $('#ajp-photoview-datings-count').html(result.datings.length);
+                    $('#ajp-photoview-datings-count').text(result.datings.length > 0 ? result.datings.length : '');
                     window.updateLeaderboard();
                     $('#ajp-dater-input').val(null);
                     $('#ajp-dater-comment').val(null);
@@ -443,6 +461,10 @@
             }
             $(document).on('click', '#ajp-add-rephoto-button', function(e) {
                 e.preventDefault();
+                if (!userIsSocialConnected && window.openAuthModal) {
+                    window.openAuthModal('rephoto_upload');
+                    return;
+                }
                 let url = window.photoUploadModalURL.replace('0', window.$(this).data('id'));
                 $.ajax({
                     cache: false,

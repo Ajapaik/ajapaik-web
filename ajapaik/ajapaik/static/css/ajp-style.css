@@ -540,6 +540,7 @@ a.fullscreen {
     padding: 12px;
     background: #fff;
     display: none;
+    z-index: 105;
 }
 
 .score-container ul.scoreboard {
@@ -2790,4 +2791,313 @@ iframe[title*="chat" i][src*="tawk.to"],
     position: absolute !important;
     top: -9999px !important;
     left: -9999px !important;
+}
+
+/* Header login status indicator & expired-session banner */
+.ajp-header-profile-logged-in {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.ajp-header-logged-in-dot {
+    position: absolute;
+    right: 1px;
+    bottom: 2px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: #28a745;
+    border: 2px solid #111111;
+    pointer-events: none;
+}
+
+.ajp-header-login-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 34px;
+    padding: 0 11px;
+    margin: 1px 4px 0 2px;
+    border: 1.5px solid #fca311;
+    border-radius: 18px;
+    background-color: #2b2110;
+    color: #ffffff !important;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none !important;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.ajp-header-login-btn:hover,
+.ajp-header-login-btn[aria-expanded="true"] {
+    background-color: #fca311;
+    color: #111111 !important;
+}
+
+.ajp-header-login-btn:focus-visible,
+.ajp-header-profile-logged-in:focus-visible,
+.ajp-session-banner-login-btn:focus-visible,
+.ajp-session-banner-close:focus-visible,
+.ajp-social-login-btn:focus-visible,
+.ajp-login-submit-btn:focus-visible,
+.ajp-login-register-link:focus-visible {
+    outline: 2px solid #fca311;
+    outline-offset: 2px;
+}
+
+.ajp-header-login-icon {
+    font-size: 18px;
+    line-height: 1;
+}
+
+#ajp-session-expired-banner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex: 0 0 calc(100% + 2rem);
+    width: calc(100% + 2rem);
+    margin: 0 -1rem;
+    padding: 6px 14px;
+    background-color: #fff3cd;
+    color: #3d2c00;
+    border-top: 1px solid #f0c36d;
+    border-bottom: 1px solid #e0a800;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.ajp-session-banner-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+    color: #856404;
+}
+
+.ajp-session-banner-text {
+    font-weight: 500;
+    margin: 0;
+}
+
+.ajp-session-banner-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.ajp-session-banner-login-btn {
+    background-color: #1c1d21;
+    color: #ffffff;
+    border: none;
+    border-radius: 14px;
+    padding: 3px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.ajp-session-banner-login-btn:hover {
+    background-color: #343a40;
+    color: #ffffff;
+}
+
+.ajp-session-banner-close {
+    color: #3d2c00;
+    opacity: 0.75;
+    text-shadow: none;
+    font-size: 20px;
+    line-height: 1;
+    padding: 2px 4px;
+}
+
+.ajp-session-banner-close:hover {
+    color: #111111;
+    opacity: 1;
+}
+
+/* Monochrome login card & modal */
+.ajp-auth-modal,
+#ajp-login-modal,
+#ajp-rephoto-upload-modal {
+    z-index: 1065;
+    background-color: rgba(0, 0, 0, 0.55);
+}
+
+.ajp-login-modal-dialog {
+    max-width: 380px;
+    margin: 64px 16px 16px auto;
+}
+
+@media (max-width: 575.98px) {
+    .ajp-login-modal-dialog {
+        max-width: calc(100% - 24px);
+        margin: 1.25rem auto;
+    }
+}
+
+.ajp-login-modal-content {
+    border: 0;
+    border-radius: 12px;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+}
+
+.ajp-login-modal-content .modal-body {
+    padding: 0 24px 24px;
+}
+
+.ajp-login-card {
+    max-width: 380px;
+    margin: 0 auto;
+    padding-top: 10px;
+}
+
+.ajp-login-heading {
+    font-size: 16px;
+    font-weight: 600;
+    color: #1c1d21;
+    margin: 0 0 14px;
+    line-height: 1.35;
+}
+
+.ajp-social-login-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.ajp-social-login-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    height: 40px;
+    padding: 0 14px;
+    border: 1px solid #cfd4dc;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #1c1d21 !important;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ajp-social-login-btn:hover {
+    background-color: #f3f4f6;
+    border-color: #8c95a3;
+    color: #111111 !important;
+}
+
+.ajp-social-login-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    color: #1c1d21;
+}
+
+.ajp-login-divider {
+    border-top: 1px solid #e5e7eb;
+    margin: 14px 0;
+}
+
+.ajp-login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.ajp-login-input {
+    height: 40px;
+    border: 1px solid #cfd4dc;
+    border-radius: 8px;
+    padding: 0 12px;
+    font-size: 14px;
+    color: #1c1d21;
+    background-color: #ffffff;
+}
+
+.ajp-login-input:focus {
+    border-color: #1c1d21;
+    box-shadow: 0 0 0 2px rgba(28, 29, 33, 0.12);
+}
+
+.ajp-login-submit-btn {
+    height: 40px;
+    margin-top: 2px;
+    border: 0;
+    border-radius: 8px;
+    background-color: #1c1d21;
+    color: #ffffff !important;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.ajp-login-submit-btn:hover {
+    background-color: #343a40;
+    color: #ffffff !important;
+}
+
+.ajp-login-register-row {
+    text-align: center;
+    margin-top: 4px;
+}
+
+.ajp-login-register-link {
+    font-size: 13px;
+    color: #374151;
+    text-decoration: underline;
+}
+
+.ajp-login-register-link:hover {
+    color: #111111;
+}
+
+@media (min-width: 993px) {
+    #ajp-session-expired-banner {
+        padding-left: 155px;
+        padding-right: 155px;
+    }
+}
+
+@media (max-width: 480px) {
+    .ajp-header-login-icon {
+        display: none;
+    }
+
+    .ajp-header-login-btn {
+        height: 30px;
+        padding: 0 9px;
+        font-size: 12px;
+        margin-top: 3px;
+    }
+
+    #ajp-session-expired-banner {
+        justify-content: space-between;
+        font-size: 12px;
+        padding: 6px 10px;
+        gap: 8px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ajp-header-login-btn,
+    .ajp-social-login-btn,
+    .ajp-login-submit-btn {
+        transition: none;
+    }
 }
