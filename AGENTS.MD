@@ -1,0 +1,174 @@
+# AGENTS.md
+
+## Project context
+
+This is a legacy Django application using server-rendered views, Django templates, HTML, and jQuery to provide
+semi-dynamic user interfaces.
+
+The long-term architectural goal is to migrate incrementally toward:
+
+- A Django backend exposing APIs through Django REST Framework (DRF).
+- A React and TypeScript frontend consuming those APIs.
+- Independently maintainable and testable backend and frontend code.
+- Modern development tooling, linting, formatting, and type checking.
+
+This is a direction, not an instruction to migrate existing code as part of unrelated tasks.
+
+## Development principles
+
+- Keep changes small, focused, and easy to review.
+- Make the smallest reasonable change that solves the requested problem.
+- Preserve existing behavior unless explicitly asked to change it.
+- Follow existing project conventions.
+- Avoid unrelated refactoring, cleanup, renaming, or formatting.
+- Avoid introducing unnecessary abstractions.
+- Do not introduce dependencies, tooling, or architectural changes without explicit approval.
+- Do not modify unrelated files, even if they contain existing issues.
+- Preserve existing uncommitted changes.
+
+Prefer correctness and compatibility over modernization.
+
+## Language and translations
+
+- Write all code in English, including identifiers, comments, and docstrings.
+- Write all user-facing text in English and mark it for translation using the project's existing translation mechanisms.
+- For every new translatable string, add entries to both the English and Estonian translation catalogs.
+  Use the English source text for the English entry and provide an Estonian translation for the Estonian entry.
+
+## Protected legacy frontend files
+
+The legacy frontend generally works, but it lacks centralized state management. Much of the UI state is implicit
+in CSS classes and element visibility. Toggling classes or showing and hiding elements can expose latent race
+conditions when events occur in an unexpected order. Keep authorized changes small and avoid adding more logic
+that relies on DOM state or event timing.
+
+Do not modify existing Django templates, legacy JavaScript, or HTML files unless explicitly authorized.
+
+If a task cannot be completed without modifying these files, explain why and ask for approval before proceeding.
+
+This restriction includes:
+
+- Django templates.
+- HTML files.
+- Legacy JavaScript and jQuery code.
+- Inline JavaScript within templates.
+- Embedded template expressions and translation blocks.
+
+Do not work around these restrictions by moving or rewriting the affected code elsewhere.
+
+### Django templates
+
+Django templates are particularly fragile. Previous automated edits have introduced regressions and unnecessary manual
+work.
+
+When template modifications are explicitly authorized:
+
+- Modify only the necessary lines.
+- Preserve translation tags, including `{% trans %}`, `{% translate %}`, `{% blocktrans %}`, and `{% blocktranslate %}`.
+- Preserve translation strings, whitespace, variables, and interpolation behavior.
+- Preserve template inheritance, includes, and custom template tags.
+- Preserve DOM structure, IDs, classes, and data attributes relied upon by JavaScript.
+- Do not automatically format templates.
+- Verify template syntax and rendering where possible.
+
+`djlint` may be introduced in the future, initially for linting rather than automatic formatting.
+
+### Legacy JavaScript and HTML
+
+When modifications are explicitly authorized:
+
+- Preserve compatibility with existing Django-rendered pages.
+- Preserve jQuery selectors, event handlers, and existing initialization behavior.
+- Do not rewrite jQuery code into modern JavaScript or React unless requested.
+- Do not perform file-wide formatting or stylistic cleanup.
+
+## Backend and API development
+
+Use type hints for all new Python code to prepare for a future static type checker.
+
+For explicitly requested API development, prefer Django REST Framework.
+
+- Keep business logic independent of presentation where practical.
+- Reuse existing business logic rather than duplicating it.
+- Avoid unnecessary service layers or abstractions.
+- Preserve authentication, authorization, validation, and transaction behavior.
+- Consider backward compatibility with existing views and clients.
+- Add focused tests for new or changed behavior.
+
+Do not replace existing Django views with API endpoints unless migration is part of the requested task.
+
+## Future architecture and tooling
+
+The following tools represent the preferred future stack. They are not necessarily installed or configured in the
+current project.
+
+### Backend
+
+- Django
+- Django REST Framework
+- uv
+- Ruff
+- pytest
+- pytest-django
+- drf-spectacular
+
+### Frontend
+
+- React
+- TypeScript
+- pnpm
+- Vite
+- Oxfmt
+- Oxlint
+- Knip
+- TanStack Query
+
+### Integration and testing
+
+- OpenAPI-generated TypeScript types
+- Vitest
+- Playwright
+- djLint, subject to evaluation
+
+Do not install, configure, replace, or migrate tooling unless explicitly requested.
+
+Use the project's existing package managers, commands, and configurations until a tooling migration is authorized.
+
+## Migration strategy
+
+The migration should be incremental rather than a full rewrite.
+
+- Preserve existing functionality.
+- Introduce regression tests around critical workflows.
+- Introduce API endpoints for explicitly selected functionality.
+- Introduce React in isolated areas where appropriate.
+- Gradually replace legacy frontend functionality.
+- Remove legacy code only after its replacement has been verified.
+
+Do not initiate migration work as a side effect of another task.
+
+## Testing and verification
+
+- Use existing project testing tools and conventions.
+- Add or update focused tests when changing behavior.
+- Run relevant tests and checks where possible.
+- Do not modify unrelated code to resolve pre-existing test or lint failures.
+- Do not weaken tests, validation, or security controls to make checks pass.
+- Do not claim that checks passed unless they were actually executed successfully.
+
+## Before completing a task
+
+Review the resulting diff and ensure that:
+
+- All changes are directly related to the requested task.
+- Protected files have not been modified without authorization.
+- No unrelated formatting or cleanup has been introduced.
+- Existing behavior and compatibility have been preserved where required.
+
+Summarize:
+
+- What changed.
+- Which tests or checks were performed.
+- Any known limitations, risks, or unverified behavior.
+
+When uncertain about the scope of a change, ask rather than expanding it.
