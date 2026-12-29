@@ -132,7 +132,7 @@
     font-size: 14px;
     font-style: italic;
     color: #4b5563;
-    word-break: break-word;
+    overflow-wrap: break-word;
 }
 
 .ajp-dater-confirm-button {

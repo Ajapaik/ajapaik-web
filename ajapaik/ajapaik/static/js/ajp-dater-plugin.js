@@ -180,7 +180,7 @@
         };
         this.cleanAndValidate = function() {
             const rawVal = that.$UI.find('#ajp-dater-input').val() || '';
-            let userInput = that.extractUserInput(rawVal.replace(/ /g, ''));
+            let userInput = that.extractUserInput(rawVal.replaceAll(' ', ''));
             that.invalid = false;
             if (that.hasGoodDashesOrDots(userInput)) {
                 userInput = that.extractApproximates(userInput);
