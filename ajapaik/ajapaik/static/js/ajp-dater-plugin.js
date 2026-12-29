@@ -29,31 +29,45 @@
         this.invalid = false;
         this.UI = $(
             [
-                '<div class=\'col-lg-6 col-md-8 col-sm-12 card\' id=\'ajp-dater-panel\'>',
-                '   <div class=\'card-body\'>',
-                '       <div class=\'card pb-3\' id=\'ajp-dater-previous-datings-card\'>',
+                '<div class="ajp-dater-panel" id="ajp-dater-panel">',
+                '   <div class="ajp-dater-header">',
+                '       <div class="ajp-dater-title-wrap">',
+                '           <span class="material-icons notranslate ajp-dater-title-icon" aria-hidden="true">event</span>',
+                '           <h6 class="ajp-dater-title" id="ajp-dater-title"></h6>',
                 '       </div>',
-                '       <div class=\'card\' id=\'ajp-dater-tutorial-card\'>',
-                '           <span id=\'tutorial-block\'></span>',
-                '           <button id=\'ajp-dater-close-tutorial-button\'><span class=\'material-icons notranslate\'>close</span></button>',
+                '       <div class="ajp-dater-header-actions">',
+                '           <button type="button" class="ajp-dater-icon-btn d-none" id="ajp-dater-open-tutorial-button" aria-expanded="false">',
+                '               <span class="material-icons notranslate" aria-hidden="true">help_outline</span>',
+                '           </button>',
+                '           <button type="button" class="ajp-dater-icon-btn" id="ajp-dater-header-close-button">',
+                '               <span class="material-icons notranslate" aria-hidden="true">close</span>',
+                '           </button>',
                 '       </div>',
-                '       <div class=\'card d-none\' id=\'ajp-dater-anonymous-user-card\'>',
-                '           <span class=\'material-icons notranslate\'>account_circle</span><div></div>',
+                '   </div>',
+                '   <div class="ajp-dater-body">',
+                '       <div class="ajp-dater-section" id="ajp-dater-previous-datings-card"></div>',
+                '       <div class="ajp-dater-tutorial" id="ajp-dater-tutorial-card">',
+                '           <div id="tutorial-block"></div>',
+                '           <button type="button" class="ajp-dater-icon-btn ajp-dater-tutorial-close" id="ajp-dater-close-tutorial-button">',
+                '               <span class="material-icons notranslate" aria-hidden="true">close</span>',
+                '           </button>',
                 '       </div>',
-                '       <button id=\'ajp-dater-open-tutorial-button\'><span class=\'material-icons notranslate\'>info</span></button>',
-                '       <div class=\'card\' id=\'ajp-dater-feedback-card\'></div>',
-                '       <form class=\'form\' id=\'ajp-dater-form\'>',
-                '           <div class=\'form-inline\'>',
-                '               <div class=\'form-group\'>',
-                '                   <input id=\'ajp-dater-input\' type=\'text\' class=\'form-control\' placeholder=\'\'>',
-                '                   <div class=\'btn\' id=\'ajp-dater-toggle-comment-button\'><span class=\'material-icons notranslate\'>comment</span></div>',
-                '               </div>',
+                '       <div class="ajp-dater-anon d-none" id="ajp-dater-anonymous-user-card">',
+                '           <span class="material-icons notranslate" aria-hidden="true">account_circle</span><div></div>',
+                '       </div>',
+                '       <div class="ajp-dater-status d-none" id="ajp-dater-feedback-card" role="status" aria-live="polite"></div>',
+                '       <form class="ajp-dater-form" id="ajp-dater-form">',
+                '           <div class="ajp-dater-input-row form-group">',
+                '               <input id="ajp-dater-input" type="text" class="form-control ajp-dater-input" autocomplete="off" placeholder="">',
+                '               <button type="button" class="ajp-dater-comment-toggle" id="ajp-dater-toggle-comment-button" aria-expanded="false">',
+                '                   <span class="material-icons notranslate" aria-hidden="true">comment</span>',
+                '               </button>',
                 '           </div>',
-                '           <div id=\'ajp-dater-feedback\'></div>',
-                '           <input class=\'form-control d-none\' placeholder=\'\' type=\'text\' id=\'ajp-dater-comment\'>',
-                '           <div class=\'btn-group w-100\' role=\'group\'>',
-                '               <button type=\'button\' id=\'ajp-dater-cancel-button\' class=\'btn btn-danger w-50\'><span class=\'material-icons notranslate\'>close</span></button>',
-                '               <button type=\'submit\' id=\'ajp-dater-submit-button\' class=\'btn btn-success w-50\'><span class=\'material-icons notranslate\'>check</span></button>',
+                '           <div id="ajp-dater-feedback" class="ajp-dater-feedback" role="status" aria-live="polite"></div>',
+                '           <input class="form-control ajp-dater-comment d-none" placeholder="" type="text" id="ajp-dater-comment">',
+                '           <div class="ajp-dater-actions">',
+                '               <button type="button" id="ajp-dater-cancel-button" class="btn ajp-dater-cancel-btn"></button>',
+                '               <button type="submit" id="ajp-dater-submit-button" class="btn ajp-dater-submit-btn"></button>',
                 '           </div>',
                 '       </form>',
                 '   </div>',
@@ -165,9 +179,8 @@
             return input;
         };
         this.cleanAndValidate = function() {
-            let userInput = that.extractUserInput(
-                that.$UI.find('input').val().replace(/ /g, ''),
-            );
+            const rawVal = that.$UI.find('#ajp-dater-input').val() || '';
+            let userInput = that.extractUserInput(rawVal.replace(/ /g, ''));
             that.invalid = false;
             if (that.hasGoodDashesOrDots(userInput)) {
                 userInput = that.extractApproximates(userInput);
@@ -337,27 +350,50 @@
             }
             return feedbackStr;
         };
-        this.giveFeedback = function() {
-            that.cleanAndValidate();
+        this.showFeedbackError = function(message) {
+            that.$UI.find('#ajp-dater-feedback-card').addClass('d-none');
+            that.$UI
+                .find('#ajp-dater-feedback')
+                .addClass('ajp-dater-feedback-error')
+                .text(message)
+                .show();
+        };
+        this.giveFeedback = function(showEmptyError) {
             const formGroup = that.$UI.find('.form-group'),
+                inputEl = that.$UI.find('#ajp-dater-input'),
                 feedbackDiv = that.$UI.find('#ajp-dater-feedback'),
-                submitButton = that.$UI.find('#ajp-dater-submit-button');
+                submitButton = that.$UI.find('#ajp-dater-submit-button'),
+                rawVal = (inputEl.val() || '').trim();
 
-            let feedbackStr;
-            if (!that.disableFeedback) {
-                if (that.invalid) {
-                    formGroup.addClass('has-error');
-                    submitButton.removeClass('btn-success');
-                } else {
-                    formGroup.removeClass('has-error');
-                    submitButton.addClass('btn-success');
-                }
-                if (that.invalid) {
-                    feedbackDiv.html(gettext('Invalid input, see help text.'));
-                } else {
-                    feedbackStr = that.generateDateString(that);
-                }
-                feedbackDiv.html(feedbackStr);
+            if (that.disableFeedback) {
+                return;
+            }
+            if (!rawVal && !showEmptyError) {
+                that.invalid = true;
+                formGroup.removeClass('has-error');
+                inputEl.removeClass('is-invalid');
+                submitButton.removeClass('is-ready');
+                feedbackDiv.removeClass('ajp-dater-feedback-error').empty();
+                return;
+            }
+
+            that.cleanAndValidate();
+            if (that.invalid) {
+                formGroup.addClass('has-error');
+                inputEl.addClass('is-invalid');
+                submitButton.removeClass('is-ready');
+                feedbackDiv
+                    .addClass('ajp-dater-feedback-error')
+                    .text(gettext('Invalid input, see help text.'))
+                    .show();
+            } else {
+                formGroup.removeClass('has-error');
+                inputEl.removeClass('is-invalid');
+                submitButton.addClass('is-ready');
+                feedbackDiv
+                    .removeClass('ajp-dater-feedback-error')
+                    .text(that.generateDateString(that) || '')
+                    .show();
             }
         };
         this.getAccuracyID = function(payload) {
@@ -397,15 +433,12 @@
                     that.disableFeedback = true;
                 },
                 error: function() {
-                    that.$UI.find('#ajp-dater-feedback-card').hide();
-                    $('#ajp-dater-feedback').html(
-                        gettext('Server received invalid data.'),
-                    );
+                    that.showFeedbackError(gettext('Server received invalid data.'));
                 },
             });
         };
         this.submit = function() {
-            that.giveFeedback();
+            that.giveFeedback(true);
             if (!that.invalid) {
                 let payload = {
                         photo: that.photo,
@@ -445,102 +478,110 @@
                             that.giveDatingSubmittedFeedback();
                             that.$UI.find('#ajp-dater-feedback').hide();
                             that.$UI.find('#ajp-dater-submit-button').hide();
-                            that.$UI.find('#ajp-dater-comment').hide();
+                            that.$UI.find('#ajp-dater-comment').addClass('d-none');
+                            that.$UI.find('.ajp-dater-input-row').hide();
                             that.$UI.find('#ajp-dater-input').hide();
                             that.$UI.find('#ajp-dater-toggle-comment-button').hide();
+                            that.$UI
+                                .find('#ajp-dater-cancel-button')
+                                .attr('title', gettext('Close'))
+                                .text(gettext('Close'));
                             that.$UI.find('#ajp-dater-previous-datings-card').show();
                             that.disableFeedback = true;
                         },
                         error: function() {
-                            that.$UI.find('#ajp-dater-feedback-card').hide();
-                            $('#ajp-dater-feedback').html(
-                                gettext('Server received invalid data.'),
-                            );
+                            that.showFeedbackError(gettext('Server received invalid data.'));
                         },
                     });
                 }
             }
         };
+        this.resolveDatingUserName = function(item) {
+            return (
+                item.fb_name ||
+                item.google_plus_name ||
+                item.full_name ||
+                gettext('Anonymous user')
+            );
+        };
         this.buildPreviousDatingsDiv = function(datings) {
-            let userStr,
-                commentStr,
-                parsedInput,
-                previousDatings = that.$UI.find('#ajp-dater-previous-datings-card'),
-                addClass;
+            const previousDatings = that.$UI.find('#ajp-dater-previous-datings-card');
             previousDatings.empty();
+            const list = $('<div class="ajp-dater-previous-list"></div>');
             $.each(datings, function(k, v) {
-                userStr = '';
-                commentStr = '';
-                if (v.this_user_has_confirmed) {
-                    addClass = ' done';
-                } else {
-                    addClass = '';
-                }
-                if (v.comment) {
-                    commentStr = '<em>"' + v.comment + '"</em>';
-                }
-                if (v.fb_name) {
-                    userStr = v.fb_name;
-                } else if (v.google_plus_name) {
-                    userStr = v.google_plus_name;
-                } else if (v.full_name) {
-                    userStr = v.full_name;
-                } else {
-                    userStr = gettext('Anonymous user');
-                }
-                parsedInput = that.getValidDates(
+                const parsedInput = that.getValidDates(
                     that.calculateDateFormats(
                         that.extractApproximates(that.extractUserInput(v.raw)),
                     ),
                 );
-                let userLink = v.profile_id
-                    ? '<a href="/user/' + v.profile_id + '">' + userStr + '</a>:'
-                    : '<b>' + gettext('MUIS') + '</b>';
-                previousDatings.append(
-                    userLink +
-                    ' ' +
-                    that.generateDateString(parsedInput) +
-                    ' ' +
-                    commentStr +
-                    '<span class="badge" style="left:0;">' +
-                    v.confirmation_count +
-                    '</span><span onclick="window.confirmDating(' +
-                    v.id +
-                    ')" class="material-icons notranslate ajp-dater-confirm-button' +
-                    addClass +
-                    '" data-id="' +
-                    v.id +
-                    '" title="' +
-                    gettext('Confirm dating') +
-                    '">thumb_up</span></div><br>',
+                const row = $('<div class="ajp-dater-previous-item"></div>');
+                const meta = $('<div class="ajp-dater-previous-meta"></div>');
+                const headline = $('<div class="ajp-dater-previous-headline"></div>');
+                if (v.profile_id) {
+                    const authorLink = $('<a class="ajp-dater-previous-author"></a>')
+                        .attr('href', '/user/' + encodeURIComponent(v.profile_id))
+                        .text(that.resolveDatingUserName(v));
+                    headline.append(authorLink);
+                } else {
+                    headline.append(
+                        $('<strong class="ajp-dater-previous-author"></strong>').text(
+                            gettext('MUIS'),
+                        ),
+                    );
+                }
+                headline.append(
+                    $('<span class="ajp-dater-previous-date"></span>').text(
+                        that.generateDateString(parsedInput) || v.raw || '',
+                    ),
                 );
+                meta.append(headline);
+                if (v.comment) {
+                    meta.append(
+                        $('<div class="ajp-dater-previous-comment"></div>').text(
+                            '"' + v.comment + '"',
+                        ),
+                    );
+                }
+                const confirmBtn = $(
+                    '<button type="button" class="ajp-dater-confirm-button"></button>',
+                )
+                    .toggleClass('done', Boolean(v.this_user_has_confirmed))
+                    .attr('data-id', v.id)
+                    .attr('title', gettext('Confirm dating'))
+                    .attr('aria-label', gettext('Confirm dating'))
+                    .append(
+                        $('<span class="material-icons notranslate" aria-hidden="true"></span>').text(
+                            'thumb_up',
+                        ),
+                    )
+                    .append(
+                        $('<span class="ajp-dater-confirm-count"></span>').text(
+                            v.confirmation_count,
+                        ),
+                    );
+                row.append(meta, confirmBtn);
+                list.append(row);
             });
+            previousDatings.append(list);
         };
         this.giveDatingSubmittedFeedback = function(confirmation) {
-            let fmt, feedbackStr;
-            if (confirmation) {
-                fmt = gettext('Confirming a dating earned you %(points)s points.');
-                feedbackStr = interpolate(
-                    fmt,
-                    {
-                        points: window.datingConfirmationPointsSetting,
-                    },
-                    true,
-                );
-            } else {
-                fmt = gettext('Submitting a dating earned you %(points)s points.');
-                feedbackStr = interpolate(
-                    fmt,
-                    {
-                        points: window.datingPointsSetting,
-                    },
-                    true,
-                );
-            }
-            that.$UI
-                .find('#ajp-dater-feedback-card')
-                .html('<h1>' + gettext('Thanks!') + '</h1><p>' + feedbackStr + '</p>')
-                .show();
+            const fmt = confirmation
+                ? gettext('Confirming a dating earned you %(points)s points.')
+                : gettext('Submitting a dating earned you %(points)s points.');
+            const points = confirmation
+                ? window.datingConfirmationPointsSetting
+                : window.datingPointsSetting;
+            const feedbackStr = interpolate(fmt, { points: points }, true);
+            const card = that.$UI.find('#ajp-dater-feedback-card').empty();
+            card.append(
+                $('<span class="material-icons notranslate ajp-dater-status-icon" aria-hidden="true"></span>').text(
+                    'check_circle',
+                ),
+            );
+            const copy = $('<div class="ajp-dater-status-copy"></div>')
+                .append($('<strong></strong>').text(gettext('Thanks!')))
+                .append($('<span></span>').text(feedbackStr));
+            card.append(copy).removeClass('d-none');
         };
         this.$UI = $(this.node);
         this.$UI.html(this.UI);
@@ -548,144 +589,97 @@
     };
     AjapaikDater.prototype = {
         constructor: AjapaikDater,
-        initializeDater: function() {
-            const that = this;
-            that.$UI
-                .find('input')
-                .attr('placeholder', gettext('YYYY.MM.DD'))
-                .on('change textInput input', function() {
-                    that.disableFeedback = false;
-                    that.$UI.find('#ajp-dater-feedback').show();
-                    clearTimeout(that.typingTimer);
-                    that.typingTimer = setTimeout(that.giveFeedback, 1000);
-                })
-                .on('focus', function() {
-                    window.datingFocused = true;
-                })
-                .on('blur', function() {
-                    window.datingFocused = false;
-                });
-            that.$UI
-                .find('#ajp-dater-cancel-button')
-                .attr('title', gettext('Cancel'))
-                .click(function(e) {
-                    e.preventDefault();
-                    gtag('event', 'close_dater', { 'category': 'Photoview' });
-                    if (typeof window.stopDater === 'function') {
-                        window.stopDater();
-                        if (typeof window.reportCloseDater === 'function') {
-                            window.reportCloseDater();
-                        }
-                    }
-                });
-            that.$UI
-                .find('#ajp-dater-submit-button')
-                .attr('title', gettext('Submit'))
-                .click(function(e) {
-                    e.preventDefault();
-                    that.submit();
-                });
-            that.$UI
-                .find('#ajp-dater-comment')
-                .on('focus', function() {
-                    window.datingFocused = true;
-                })
-                .on('blur', function() {
-                    window.datingFocused = false;
-                })
-                .attr('placeholder', gettext('Comment your dating'));
-            that.$UI.find('#ajp-dater-toggle-comment-button').click(function(e) {
-                e.preventDefault();
-                const target = that.$UI.find('#ajp-dater-comment');
-                target.toggleClass('d-none');
-                if (
-                    !target.hasClass('d-none') &&
-                    typeof window.reportDaterOpenComment === 'function'
-                ) {
+        openDatingAuthModal: function() {
+            if (window.openAuthModal) {
+                window.openAuthModal('add-dating');
+            } else {
+                window.openLoginModal('add-dating');
+            }
+        },
+        closeDaterPanel: function(e) {
+            e.preventDefault();
+            gtag('event', 'close_dater', { 'category': 'Photoview' });
+            if (typeof window.stopDater === 'function') {
+                window.stopDater();
+                if (typeof window.reportCloseDater === 'function') {
+                    window.reportCloseDater();
+                }
+            }
+        },
+        setTutorialVisible: function(visible, persistCookie) {
+            const tutorialCard = this.$UI.find('#ajp-dater-tutorial-card');
+            const openBtn = this.$UI.find('#ajp-dater-open-tutorial-button');
+            tutorialCard.toggle(visible);
+            openBtn
+                .toggleClass('d-none', visible)
+                .attr('aria-expanded', String(visible));
+            if (persistCookie) {
+                docCookies.setItem(
+                    'ajapaik_closed_dater_instructions',
+                    !visible,
+                    'Fri, 31 Dec 9999 23:59:59 GMT',
+                    '/',
+                    document.domain,
+                    false,
+                );
+            }
+        },
+        renderTutorialList: function() {
+            const tutorialItems = [
+                {
+                    label: gettext('Use YYYY.MM.DD format (MM.DD not obligatory)'),
+                    example: gettext('1878 | 1902.02 | 1991.08.21'),
+                },
+                {
+                    label: gettext(
+                        'Mark date ranges or before/after with either "-" or ".."',
+                    ),
+                    example: gettext(
+                        '1910-1920 | 1978.05.20..1978.06.27 | -1920 | 1935..',
+                    ),
+                },
+                {
+                    label: gettext('Approximate date in brackets'),
+                    example: gettext('(1944) | (1940.05)..1941.08.21'),
+                },
+            ];
+            const tutorialList = $('<ul class="ajp-dater-tutorial-list"></ul>');
+            $.each(tutorialItems, function(idx, item) {
+                const li = $('<li></li>');
+                li.append(
+                    $('<span class="ajp-dater-tutorial-label"></span>').text(
+                        item.label,
+                    ),
+                );
+                li.append(
+                    $('<code class="ajp-dater-tutorial-example"></code>').text(
+                        item.example,
+                    ),
+                );
+                tutorialList.append(li);
+            });
+            this.$UI
+                .find('#ajp-dater-tutorial-card #tutorial-block')
+                .empty()
+                .append(tutorialList);
+        },
+        toggleCommentInput: function(e) {
+            e.preventDefault();
+            const target = this.$UI.find('#ajp-dater-comment');
+            const isOpening = target.hasClass('d-none');
+            target.toggleClass('d-none', !isOpening);
+            this.$UI
+                .find('#ajp-dater-toggle-comment-button')
+                .toggleClass('is-active', isOpening)
+                .attr('aria-expanded', String(isOpening));
+            if (isOpening) {
+                target.trigger('focus');
+                if (typeof window.reportDaterOpenComment === 'function') {
                     window.reportDaterOpenComment();
                 }
-            });
-            that.$UI
-                .find('#ajp-dater-tutorial-card #tutorial-block')
-                .html(
-                    '<ul><li>' +
-                    gettext('Use YYYY.MM.DD format (MM.DD not obligatory)') +
-                    ':</br><span class="font-italic">' +
-                    gettext('1878 | 1902.02') +
-                    '</span></li><li>' +
-                    gettext(
-                        'Mark date ranges or before/after with either "-" or ".."',
-                    ) +
-                    ':</br><span class="font-italic">' +
-                    gettext('1910-1920 | 1978.05.20..1978.06.27 | -1920 | 1935..') +
-                    '</span></li><li>' +
-                    gettext('Approximate date in brackets') +
-                    ':</br><span class="font-italic">' +
-                    gettext('(1944) | (1940.05)..1941.08.21)') +
-                    '</span></li></ul>',
-                );
-            if (docCookies.getItem('ajapaik_closed_dater_instructions') === 'true') {
-                that.$UI.find('#ajp-dater-tutorial-card').hide();
-                that.$UI.find('#ajp-dater-open-tutorial-button').show();
             }
-            that.$UI.find('#ajp-dater-close-tutorial-button').click(function() {
-                that.$UI.find('#ajp-dater-tutorial-card').hide();
-                that.$UI.find('#ajp-dater-open-tutorial-button').show();
-                docCookies.setItem(
-                    'ajapaik_closed_dater_instructions',
-                    true,
-                    'Fri, 31 Dec 9999 23:59:59 GMT',
-                    '/',
-                    document.domain,
-                    false,
-                );
-            });
-            const loginBtn = $(
-                '<button type="button" class="btn btn-sm ajp-login-submit-btn ajp-dater-login-btn"></button>',
-            ).text(gettext('Log in'));
-            that.$UI
-                .find('#ajp-dater-anonymous-user-card')
-                .find('div')
-                .empty()
-                .append(loginBtn);
-            that.$UI
-                .find('#ajp-dater-anonymous-user-card')
-                .on('click', 'span, .ajp-dater-login-btn', function() {
-                    if (window.openAuthModal) {
-                        window.openAuthModal('add-dating');
-                    } else {
-                        window.openLoginModal('add-dating');
-                    }
-                });
-            that.$UI.find('#ajp-dater-open-tutorial-button').click(function() {
-                that.$UI.find('#ajp-dater-tutorial-card').show();
-                that.$UI.find('#ajp-dater-open-tutorial-button').hide();
-                if (typeof window.reportDaterOpenTutorial === 'function') {
-                    window.reportDaterOpenTutorial();
-                }
-                docCookies.setItem(
-                    'ajapaik_closed_dater_instructions',
-                    false,
-                    'Fri, 31 Dec 9999 23:59:59 GMT',
-                    '/',
-                    document.domain,
-                    false,
-                );
-            });
-            window.confirmDating = function(id) {
-                if (!userIsSocialConnected) {
-                    if (window.openAuthModal) {
-                        window.openAuthModal('add-dating');
-                    } else {
-                        window.openLoginModal('add-dating');
-                    }
-                    return;
-                }
-                if (typeof window.reportDaterConfirmSubmit === 'function') {
-                    window.reportDaterConfirmSubmit();
-                }
-                that.submitConfirmation(id);
-            };
+        },
+        configureMomentLocales: function() {
             // TODO: More generic implementation
             moment.locale('et', {
                 longDateFormat: {
@@ -709,32 +703,156 @@
                 },
             });
         },
+        initializeDater: function() {
+            const that = this;
+            that.$UI.find('#ajp-dater-title').text(gettext('Date'));
+            that.$UI
+                .find('#ajp-dater-header-close-button')
+                .attr('title', gettext('Close'))
+                .attr('aria-label', gettext('Close'))
+                .on('click', function(e) {
+                    that.closeDaterPanel(e);
+                });
+            that.$UI
+                .find('#ajp-dater-close-tutorial-button')
+                .attr('title', gettext('Close'))
+                .attr('aria-label', gettext('Close'))
+                .on('click', function() {
+                    that.setTutorialVisible(false, true);
+                });
+            that.$UI
+                .find('#ajp-dater-open-tutorial-button')
+                .attr('title', gettext('Use YYYY.MM.DD format (MM.DD not obligatory)'))
+                .attr('aria-label', gettext('Use YYYY.MM.DD format (MM.DD not obligatory)'))
+                .on('click', function() {
+                    that.setTutorialVisible(true, true);
+                    if (typeof window.reportDaterOpenTutorial === 'function') {
+                        window.reportDaterOpenTutorial();
+                    }
+                });
+            that.$UI
+                .find('#ajp-dater-input')
+                .attr('placeholder', gettext('YYYY.MM.DD'))
+                .attr('aria-label', gettext('Date'))
+                .on('change textInput input', function() {
+                    that.disableFeedback = false;
+                    that.$UI.find('#ajp-dater-feedback').show();
+                    clearTimeout(that.typingTimer);
+                    that.typingTimer = setTimeout(that.giveFeedback, 400);
+                })
+                .on('focus', function() {
+                    window.datingFocused = true;
+                })
+                .on('blur', function() {
+                    window.datingFocused = false;
+                });
+            that.$UI
+                .find('#ajp-dater-cancel-button')
+                .attr('title', gettext('Cancel'))
+                .text(gettext('Cancel'))
+                .on('click', function(e) {
+                    that.closeDaterPanel(e);
+                });
+            that.$UI
+                .find('#ajp-dater-submit-button')
+                .attr('title', gettext('Submit'))
+                .text(gettext('Submit'))
+                .on('click', function(e) {
+                    e.preventDefault();
+                    that.submit();
+                });
+            that.$UI
+                .find('#ajp-dater-comment')
+                .on('focus', function() {
+                    window.datingFocused = true;
+                })
+                .on('blur', function() {
+                    window.datingFocused = false;
+                })
+                .attr('placeholder', gettext('Comment your dating'))
+                .attr('aria-label', gettext('Comment your dating'));
+            that.$UI
+                .find('#ajp-dater-toggle-comment-button')
+                .attr('title', gettext('Comment your dating'))
+                .attr('aria-label', gettext('Comment your dating'))
+                .on('click', function(e) {
+                    that.toggleCommentInput(e);
+                });
+            that.$UI
+                .find('#ajp-dater-previous-datings-card')
+                .on('click', '.ajp-dater-confirm-button', function() {
+                    window.confirmDating($(this).data('id'));
+                });
+            that.renderTutorialList();
+            that.setTutorialVisible(
+                docCookies.getItem('ajapaik_closed_dater_instructions') !== 'true',
+                false,
+            );
+            const loginBtn = $(
+                '<button type="button" class="btn btn-sm ajp-login-submit-btn ajp-dater-login-btn"></button>',
+            ).text(gettext('Log in'));
+            that.$UI
+                .find('#ajp-dater-anonymous-user-card')
+                .find('div')
+                .empty()
+                .append(loginBtn);
+            that.$UI
+                .find('#ajp-dater-anonymous-user-card')
+                .on('click', 'span, .ajp-dater-login-btn', function() {
+                    that.openDatingAuthModal();
+                });
+            window.confirmDating = function(id) {
+                if (!userIsSocialConnected) {
+                    that.openDatingAuthModal();
+                    return;
+                }
+                if (typeof window.reportDaterConfirmSubmit === 'function') {
+                    window.reportDaterConfirmSubmit();
+                }
+                that.submitConfirmation(id);
+            };
+            that.configureMomentLocales();
+        },
         initializeDaterState: function(state) {
             const that = this,
                 loginDiv = that.$UI.find('#ajp-dater-anonymous-user-card'),
                 previousDatings = that.$UI.find('#ajp-dater-previous-datings-card');
             this.photo = state.photoId;
-            that.$UI.find('#ajp-dater-submit-button').show();
-            that.$UI.find('#ajp-dater-input').show();
-            that.$UI.find('#ajp-dater-toggle-comment-button').show();
-            that.$UI.find('#ajp-dater-feedback-card').hide();
+            this.disableFeedback = false;
+            this.invalid = false;
+            that.$UI.find('.ajp-dater-input-row').show();
+            that.$UI
+                .find('#ajp-dater-cancel-button')
+                .attr('title', gettext('Cancel'))
+                .text(gettext('Cancel'));
+            that.$UI.find('#ajp-dater-submit-button').show().removeClass('is-ready');
+            that.$UI.find('#ajp-dater-input').show().removeClass('is-invalid');
+            that.$UI.find('#ajp-dater-comment').addClass('d-none');
+            that.$UI
+                .find('#ajp-dater-toggle-comment-button')
+                .show()
+                .removeClass('is-active')
+                .attr('aria-expanded', 'false');
+            that.$UI
+                .find('#ajp-dater-feedback')
+                .removeClass('ajp-dater-feedback-error')
+                .empty()
+                .hide();
+            that.$UI.find('#ajp-dater-feedback-card').addClass('d-none');
             if (userIsSocialConnected) {
                 loginDiv.addClass('d-none');
                 that.$UI.find('#ajp-dater-form').show();
-                if (docCookies.getItem('ajapaik_closed_dater_instructions') !== 'true') {
-                    that.$UI.find('#ajp-dater-tutorial-card').show();
-                    that.$UI.find('#ajp-dater-open-tutorial-button').hide();
-                } else {
-                    that.$UI.find('#ajp-dater-tutorial-card').hide();
-                    that.$UI.find('#ajp-dater-open-tutorial-button').show();
-                }
+                that.setTutorialVisible(
+                    docCookies.getItem('ajapaik_closed_dater_instructions') !== 'true',
+                    false,
+                );
             } else {
                 loginDiv.removeClass('d-none');
                 that.$UI.find('#ajp-dater-form').hide();
                 that.$UI.find('#ajp-dater-tutorial-card').hide();
-                that.$UI.find('#ajp-dater-open-tutorial-button').hide();
+                that.$UI.find('#ajp-dater-open-tutorial-button').addClass('d-none');
             }
-            if (state.previousDatings.length > 0) {
+            if (state.previousDatings && state.previousDatings.length > 0) {
                 that.buildPreviousDatingsDiv(state.previousDatings);
                 previousDatings.show();
             } else {

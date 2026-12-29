@@ -3067,15 +3067,6 @@ iframe[title*="chat" i][src*="tawk.to"],
     color: #111111;
 }
 
-#ajp-dater-anonymous-user-card > span {
-    display: none;
-}
-
-.ajp-dater-login-btn {
-    padding: 4px 14px;
-    height: auto;
-}
-
 @media (min-width: 993px) {
     #ajp-session-expired-banner {
         padding-left: 155px;

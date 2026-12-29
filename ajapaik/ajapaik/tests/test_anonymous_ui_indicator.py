@@ -225,3 +225,28 @@ def test_estonian_translation_present_for_session_expired_banner():
     assert 'msgstr "Kaasa aitamiseks logi sisse"' in po_text
     assert 'msgid "Password"\nmsgstr "Parool"' in po_text
     assert 'msgid "Log in"\nmsgstr "Logi sisse"' in po_js_text
+
+
+def test_dater_plugin_uses_modern_safe_panel_markup_and_styles():
+    dater_js = (APP_ROOT / "static" / "js" / "ajp-dater-plugin.js").read_text(
+        encoding="utf-8"
+    )
+    dater_css = (APP_ROOT / "static" / "css" / "ajp-dater-plugin.css").read_text(
+        encoding="utf-8"
+    )
+
+    assert "ajp-dater-header" in dater_js
+    assert "ajp-dater-header-close-button" in dater_js
+    assert "ajp-dater-actions" in dater_js
+    assert "1878 | 1902.02 | 1991.08.21" in dater_js
+    assert "find('#ajp-dater-input')" in dater_js
+    assert "</div><br>" not in dater_js
+    assert "</br>" not in dater_js
+    assert 'onclick="window.confirmDating(' not in dater_js
+    assert "<h1>" not in dater_js
+
+    assert ".ajp-dater-header" in dater_css
+    assert ".ajp-dater-previous-item" in dater_css
+    assert ".ajp-dater-submit-btn" in dater_css
+    assert ".ajp-dater-cancel-btn" in dater_css
+    assert "prefers-reduced-motion" in dater_css
