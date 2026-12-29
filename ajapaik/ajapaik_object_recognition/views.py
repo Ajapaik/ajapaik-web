@@ -2,6 +2,7 @@ import logging
 
 from django.http import HttpRequest, HttpResponse, QueryDict
 
+from ajapaik.ajapaik.decorators import registered_api_login_required
 from ajapaik.ajapaik_object_recognition import response
 from ajapaik.ajapaik_object_recognition.domain.add_detection_annotation import (
     AddDetectionAnnotation,
@@ -31,6 +32,7 @@ from ajapaik.ajapaik_object_recognition.service.object_feedback import (
 log = logging.getLogger(__name__)
 
 
+@registered_api_login_required
 def add_annotation(request: HttpRequest) -> HttpResponse:
     if request.method != "POST":
         return response.not_supported()
@@ -44,6 +46,7 @@ def add_annotation(request: HttpRequest) -> HttpResponse:
     return response.success()
 
 
+@registered_api_login_required
 def update_annotation(request: HttpRequest) -> HttpResponse:
     if request.method != "PUT":
         return response.not_supported()
@@ -59,6 +62,7 @@ def update_annotation(request: HttpRequest) -> HttpResponse:
     return response.success()
 
 
+@registered_api_login_required
 def remove_annotation(request: HttpRequest, annotation_id: int) -> HttpResponse:
     if request.method != "DELETE":
         return response.not_supported()
@@ -98,6 +102,7 @@ def get_object_annotation_classes(request: HttpRequest) -> HttpResponse:
     return response.success(response_data)
 
 
+@registered_api_login_required
 def add_feedback(request, annotation_id):
     profile = request.get_user().profile
 

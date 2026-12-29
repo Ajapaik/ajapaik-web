@@ -4,11 +4,13 @@ import json
 from django.conf import settings
 from django.http import HttpResponse
 
+from ajapaik.ajapaik.decorators import registered_api_login_required
 from ajapaik.ajapaik.forms import DatingConfirmForm, DatingSubmitForm
 from ajapaik.ajapaik.models import Dating, DatingConfirmation, Photo, Points
 from ajapaik.ajapaik.serializers import DatingSerializer
 
 
+@registered_api_login_required
 def submit_dating(request):
     profile = request.get_user().profile
     form = DatingSubmitForm(request.POST.copy())

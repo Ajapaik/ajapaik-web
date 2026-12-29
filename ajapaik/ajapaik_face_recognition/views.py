@@ -10,6 +10,10 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.renderers import JSONRenderer
 
+from ajapaik.ajapaik.decorators import (
+    registered_api_login_required,
+    registered_post_api_login_required,
+)
 from ajapaik.ajapaik.models import Album, AlbumPhoto, Points
 from ajapaik.ajapaik.serializers import PhotoFaceCategorizationSerializer
 from ajapaik.ajapaik_face_recognition.domain.face_annotation_feedback_request import (
@@ -42,6 +46,7 @@ log = logging.getLogger(__name__)
 
 
 # TODO: These are API endpoint basically - move to api.py and implement with DRF?
+@registered_post_api_login_required
 def add_subject(request: HttpRequest) -> HttpResponse:
     form = FaceRecognitionAddPersonForm()
     context = {"form": form}
@@ -174,6 +179,7 @@ def add_person_rectangle(values, photo, user_id):
     return new_rectangle.id
 
 
+@registered_api_login_required
 def add_rectangle_feedback(request, annotation_id):
     profile = request.get_user().profile
 
@@ -191,6 +197,7 @@ def add_rectangle_feedback(request, annotation_id):
     )
 
 
+@registered_api_login_required
 def update_annotation(request: HttpRequest, annotation_id: int):
     if request.method != "PUT":
         return response.not_supported()
@@ -209,6 +216,7 @@ def update_annotation(request: HttpRequest, annotation_id: int):
     return response.action_failed()
 
 
+@registered_api_login_required
 def remove_annotation(request: HttpRequest, annotation_id: int) -> HttpResponse:
     if request.method != "DELETE":
         return response.not_supported()

@@ -1,5 +1,10 @@
+from functools import wraps
+
 from django.conf import settings
 from django.contrib.auth.decorators import user_passes_test
+from django.contrib.auth.views import redirect_to_login
+from django.http import JsonResponse
+from django.utils.translation import gettext as _
 
 try:
     # Optional import: only used to detect that the user has linked a social account
@@ -9,21 +14,31 @@ except Exception:  # pragma: no cover - allauth always installed in this project
 
 
 def _is_registered_user(user):
-    """Return True only for authenticated, non-anonymous (non-bot/session) users.
+    """Return True only for active, authenticated, non-anonymous users.
 
-    Our custom AuthBackend (ajapaik.ajapaik.user_middleware.AuthBackend) auto-creates
-    pseudo users for anonymous sessions and bots. These users have usernames that
-    start with an underscore (e.g., "_session_<...>") or with the pattern "_bot_".
+    Legacy ``AuthBackend`` previously auto-created pseudo users for anonymous
+    sessions and bots with usernames starting with an underscore (e.g.,
+    ``_<session>_<rand>`` or ``_bot_*``), and ``user_middleware`` now uses a
+    shared inactive read-only account (``_ajapaik_anonymous_readonly``) for
+    unauthenticated legacy views.
 
     Consider the user registered when:
-    - user is staff, superuser, or has an email address, OR
-    - user is authenticated AND username does not start with '_' (typical real users), OR
-    - user is authenticated AND has any linked SocialAccount.
+    - user is authenticated AND active AND (is_staff, is_superuser, or has an email), OR
+    - user is authenticated AND active AND username does not start with '_', OR
+    - user is authenticated AND active AND has any linked SocialAccount
+      (defensive: in case a real historical user has a username starting with '_').
     """
     if not user or not getattr(user, "is_authenticated", False):
         return False
 
-    if getattr(user, "is_staff", False) or getattr(user, "is_superuser", False) or getattr(user, "email", ""):
+    if not getattr(user, "is_active", False):
+        return False
+
+    if (
+        getattr(user, "is_staff", False)
+        or getattr(user, "is_superuser", False)
+        or getattr(user, "email", "")
+    ):
         return True
 
     username = getattr(user, "username", "") or ""
@@ -42,6 +57,70 @@ def _is_registered_user(user):
             return True
 
     return False
+
+
+def require_registered_user_response(request):
+    """Return a 401 JsonResponse if the request is not from a registered user, else None."""
+    if not _is_registered_user(getattr(request, "user", None)):
+        return JsonResponse({"error": _("Please log in")}, status=401)
+    return None
+
+
+def registered_api_login_required(view_func):
+    """Decorator for AJAX/API mutation views requiring a registered user.
+
+    Returns HTTP 401 JSON instead of redirecting to the HTML login page.
+    """
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        error_response = require_registered_user_response(request)
+        if error_response is not None:
+            return error_response
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
+def registered_api_method(method_func):
+    """Decorator for class-based API view methods requiring a registered user."""
+
+    @wraps(method_func)
+    def _wrapped(self, request, *args, **kwargs):
+        error_response = require_registered_user_response(request)
+        if error_response is not None:
+            return error_response
+        return method_func(self, request, *args, **kwargs)
+
+    return _wrapped
+
+
+def registered_post_api_login_required(view_func):
+    """Decorator requiring a registered user on POST requests (returns 401 JSON)."""
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if request.method == "POST":
+            error_response = require_registered_user_response(request)
+            if error_response is not None:
+                return error_response
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
+
+
+def registered_post_login_required(view_func):
+    """Decorator requiring a registered user on POST requests (redirects to login)."""
+
+    @wraps(view_func)
+    def _wrapped(request, *args, **kwargs):
+        if request.method == "POST" and not _is_registered_user(
+            getattr(request, "user", None)
+        ):
+            return redirect_to_login(request.get_full_path(), login_url=settings.LOGIN_URL)
+        return view_func(request, *args, **kwargs)
+
+    return _wrapped
 
 
 def registered_login_required(

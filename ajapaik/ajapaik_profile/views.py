@@ -12,6 +12,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext as _
 
+from ajapaik.ajapaik.decorators import (
+    _is_registered_user,
+    registered_login_required,
+)
 from ajapaik.ajapaik.forms import RephotoUploadSettingsForm
 from ajapaik.ajapaik.models import (
     Dating,
@@ -43,9 +47,7 @@ def user(request, user_id):
 
     current_profile = request.get_user().profile
     profile = get_object_or_404(Profile, pk=user_id)
-    is_current_user = False
-    if current_profile == profile:
-        is_current_user = True
+    is_current_user = _is_registered_user(request.user) and current_profile == profile
     if profile.user.is_anonymous:
         commented_pictures_count = 0
     else:
@@ -342,6 +344,7 @@ def merge_accounts(request):
     return render(request, "user/merge/merge_accounts.html", context)
 
 
+@registered_login_required
 def me(request):
     return redirect("user", user_id=request.get_user().profile.id)
 

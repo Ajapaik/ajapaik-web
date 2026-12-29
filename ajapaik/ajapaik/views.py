@@ -24,6 +24,7 @@ from PIL import Image, ImageFile
 from rest_framework.renderers import JSONRenderer
 from sorl.thumbnail import delete, get_thumbnail
 
+from ajapaik.ajapaik.decorators import registered_api_login_required
 from ajapaik.ajapaik.forms import (
     AddAlbumForm,
     AddAreaForm,
@@ -59,6 +60,7 @@ from ajapaik.ajapaik.serializers import (
     RephotoDetailsSerializer,
 )
 from ajapaik.ajapaik.stats_sql import AlbumStats
+from ajapaik.ajapaik.user_middleware import is_bot_request
 from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
 from ajapaik.utils import (
     calculate_thumbnail_size,
@@ -178,6 +180,7 @@ def get_general_info_modal_content(request):
             settings.GENERAL_INFO_MODAL_CACHE_TTL,
         )
     context = {
+        "user": request.user,
         "total_photo_count": cached_data["photos_count"],
         "contributing_users": cached_data["contributing_users_count"],
         "total_photos_tagged": cached_data["photos_geotagged_count"],
@@ -670,6 +673,18 @@ def _make_fullscreen(p):
 
 
 @ensure_csrf_cookie
+def _should_record_photo_view(request) -> bool:
+    """Return True when a photo view should update view_count/session state.
+
+    Skips known crawlers/bots and cookieless unauthenticated requests so that
+    public GET traffic from bots does not mint django_session rows or write
+    UPDATE project_photo on every hit.
+    """
+    return not is_bot_request(request) and bool(
+        request.user.is_authenticated or request.session.session_key
+    )
+
+
 def photo_slug(request, photo_id=None, pseudo_slug=None):
     # Because of some bad design decisions, we have a URL /photo, let's just give a last photo
     if photo_id is None:
@@ -726,7 +741,7 @@ def photo_slug(request, photo_id=None, pseudo_slug=None):
         azimuth_count = geotags.filter(azimuth__isnull=False).count()
         first_rephoto = photo_obj.rephotos.all().first()
 
-    if request.get_user().username != settings.BOT_USERNAME:
+    if _should_record_photo_view(request):
         user_view_array = request.session.get("user_view_array", [])
 
         if photo_obj.id not in user_view_array:
@@ -957,6 +972,7 @@ def photo_slug(request, photo_id=None, pseudo_slug=None):
     return render(request, template, context)
 
 
+@registered_api_login_required
 def public_add_album(request):
     # FIXME: ModelForm
     add_album_form = AddAlbumForm(request.POST)
@@ -987,6 +1003,7 @@ def public_add_album(request):
     )
 
 
+@registered_api_login_required
 def public_add_area(request):
     add_area_form = AddAreaForm(request.POST)
     # TODO: Better duplicate handling
@@ -1013,6 +1030,7 @@ def public_add_area(request):
     )
 
 
+@registered_api_login_required
 def update_like_state(request):
     profile = request.get_user().profile
     form = PhotoLikeForm(request.POST)
