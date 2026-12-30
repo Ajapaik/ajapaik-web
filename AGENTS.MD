@@ -88,6 +88,12 @@ Use type hints for all new Python code to prepare for a future static type check
 
 For explicitly requested API development, prefer Django REST Framework.
 
+- Structure code in Django apps using these dedicated modules:
+  - `serializers.py` for serializers.
+  - `client.py` for clients, without business logic.
+  - `service.py` for services.
+  - `constants.py` for constants, including commonly used text.
+  - `types.py` for custom types.
 - Keep business logic independent of presentation where practical.
 - Reuse existing business logic rather than duplicating it.
 - Avoid unnecessary service layers or abstractions.
@@ -96,6 +102,38 @@ For explicitly requested API development, prefer Django REST Framework.
 - Add focused tests for new or changed behavior.
 
 Do not replace existing Django views with API endpoints unless migration is part of the requested task.
+
+### Serializers and dataclasses
+
+New API code should validate input and shape output with DRF serializers, and pass data between layers as
+dataclasses rather than loose dictionaries.
+
+- Validate all API input with a serializer. Do not read `request.data` or `request.query_params` directly in views.
+- Define the request and response shapes of new endpoints explicitly, so drf-spectacular can generate an accurate
+  OpenAPI schema for the future TypeScript client.
+- Model service-layer inputs and results as typed dataclasses (for example `CuratorAlbumChanges` and
+  `CuratorAlbumUpdateResult` in `ajapaik_curator/services.py`). Services must not depend on DRF, `request`, or
+  `HttpResponse`.
+- Where a serializer maps directly to a dataclass, prefer `DataclassSerializer` from `djangorestframework-dataclasses`
+  (already a dependency) over duplicating fields by hand. Use `ModelSerializer` for model-backed resources and a plain
+  `Serializer` only when neither fits.
+- Use `snake_case` field names in new API payloads, even when the legacy endpoint uses `camelCase`.
+- Do not change the response format of existing legacy views when introducing serializers or dataclasses behind them.
+
+### Code layout
+
+- Views, including API views, live in `views.py` modules, and serializers in `serializers.py` modules. Do not name
+  modules after the feature they serve (such as `curator.py`); use the feature as a package name instead.
+- v2 API code is grouped by feature inside the `api_v2` package of the Django app that hosts it:
+  `<app>/api_v2/<feature>/views.py` and `<app>/api_v2/<feature>/serializers.py`, for example
+  `ajapaik/api_v2/curator/views.py` and `ajapaik/api_v2/csv_import/views.py`.
+- The top level of `api_v2` only holds shared API infrastructure: base classes, permissions, schema hooks, and
+  URL routing.
+- Business logic stays in the feature app's `services.py` (for example `ajapaik_curator/services.py`), so legacy
+  views and v2 views share it.
+- When a `views.py` or `serializers.py` grows too large, turn it into a package (for example `views/`) split into
+  submodules named by responsibility, and re-export the public names from its `__init__.py` so imports keep
+  working.
 
 ### Imports and dependency management (Python)
 
@@ -146,6 +184,7 @@ current project.
 - pytest
 - pytest-django
 - drf-spectacular
+- djangorestframework-dataclasses
 
 ### Frontend
 
@@ -185,7 +224,12 @@ Do not initiate migration work as a side effect of another task.
 ## Testing and verification
 
 - Use existing project testing tools and conventions.
+- Cover every new feature with tests, including API endpoints, services, permissions, and error handling. A feature
+  is not complete without them.
 - Add or update focused tests when changing behavior.
+- When refactoring or extracting legacy code, add tests that pin down its existing behavior before or alongside
+  the change, so that coverage increases with every refactor. Prioritize critical paths and code that is moved
+  into shared services.
 - Run relevant tests and checks where possible.
 - Do not modify unrelated code to resolve pre-existing test or lint failures.
 - Do not weaken tests, validation, or security controls to make checks pass.
