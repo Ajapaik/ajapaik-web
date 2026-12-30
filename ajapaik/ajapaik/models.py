@@ -10,7 +10,7 @@ from functools import cached_property
 from io import StringIO
 from json import loads
 from math import degrees
-from typing import Iterable
+from typing import Any, Iterable
 from urllib.request import urlopen
 
 import numpy
@@ -79,6 +79,7 @@ from sklearn.cluster import DBSCAN
 from sorl.thumbnail import delete, get_thumbnail
 
 from ajapaik.ajapaik.phash import phash
+from ajapaik.ajapaik_comments.utils import convert_raw_urls_to_markdown
 from ajapaik.utils import angle_diff, average_angle
 
 logger = logging.getLogger(__name__)
@@ -2233,7 +2234,14 @@ class Video(Model):
 class MyXtdComment(XtdComment):
     facebook_comment_id = CharField(max_length=255, blank=True, null=True)
 
-    def save(self, **kwargs):
+    def save(self, **kwargs: Any) -> None:
+        if self.comment:
+            new_comment, is_mod = convert_raw_urls_to_markdown(self.comment)
+            if is_mod:
+                self.comment = new_comment
+                if "update_fields" in kwargs and kwargs["update_fields"] is not None:
+                    kwargs["update_fields"] = set(kwargs["update_fields"]) | {"comment"}
+
         super().save(**kwargs)
         photo = Photo.objects.filter(pk=self.object_pk).first()
         if photo:
