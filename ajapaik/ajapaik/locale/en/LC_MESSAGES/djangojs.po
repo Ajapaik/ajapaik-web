@@ -1282,3 +1282,89 @@ msgstr "View object on Wikidata"
 
 #~ msgid "All photos"
 #~ msgstr "All photos"
+
+msgid "Detecting location..."
+msgstr "Detecting location..."
+
+msgid "Refreshing location..."
+msgstr "Refreshing location..."
+
+msgid "Refresh location"
+msgstr "Refresh location"
+
+msgid "Showing nearest photos to your location"
+msgstr "Showing nearest photos to your location"
+
+msgid "Could not determine location. Check GPS permissions."
+msgstr "Could not determine location. Check GPS permissions."
+
+msgid "Location updated!"
+msgstr "Location updated!"
+
+msgid "Showing last known area · Refining..."
+msgstr "Showing last known area · Refining..."
+
+msgid "Location confirmed!"
+msgstr "Location confirmed!"
+
+msgid "Showing last known location"
+msgstr "Showing last known location"
+
+
+# Rephoto uploader i18n additions
+msgid "Rephoto upload"
+msgstr "Rephoto upload"
+
+msgid "Waiting..."
+msgstr "Waiting..."
+
+msgid "No network connection (waiting for connectivity)"
+msgstr "No network connection (waiting for connectivity)"
+
+msgid "Retrying..."
+msgstr "Retrying..."
+
+msgid "Uploading..."
+msgstr "Uploading..."
+
+msgid "Server response error"
+msgstr "Server response error"
+
+msgid "Server error"
+msgstr "Server error"
+
+msgid "View rephoto"
+msgstr "View rephoto"
+
+msgid "Refresh page"
+msgstr "Refresh page"
+
+msgid "Back to nearest photos"
+msgstr "Back to nearest photos"
+
+msgid "Rephoto saved successfully!"
+msgstr "Rephoto saved successfully!"
+
+msgid "Error saving"
+msgstr "Error saving"
+
+msgid "Error"
+msgstr "Error"
+
+msgid "Save to device"
+msgstr "Save to device"
+
+msgid "Remove from queue"
+msgstr "Remove from queue"
+
+msgid "Try again"
+msgstr "Try again"
+
+msgid "Unknown error"
+msgstr "Unknown error"
+
+msgid "Upload not found"
+msgstr "Upload not found"
+
+msgid "Download failed"
+msgstr "Download failed"

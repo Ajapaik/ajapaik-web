@@ -97,6 +97,41 @@ For explicitly requested API development, prefer Django REST Framework.
 
 Do not replace existing Django views with API endpoints unless migration is part of the requested task.
 
+### Imports and dependency management (Python)
+
+- Prefer module-level imports. Avoid local/function-scope imports except as a last resort to break a proven circular
+  dependency.
+- If a circular import appears, prefer resolving the cycle instead of adding a local import “fix”. Options to consider,
+  in order:
+    - Extract shared constants/types/utilities to a small, dependency-light module.
+    - Use type-only imports guarded by `typing.TYPE_CHECKING` and string annotations.
+    - Invert the dependency (e.g., pass collaborators as parameters, introduce an interface/abstraction) when
+      reasonable.
+    - Defer side-effect code (signals, registry wiring) to `apps.py` `ready()` to avoid import-time execution ordering
+      problems.
+    - As a last resort, keep a localized (function-scope) import with an explanatory comment. The comment must state why
+      the local import is required, name the modules involved in the cycle, and, if possible, reference a tracking
+      issue/TODO to remove it later. Example:
+        # Local import to break ajapaik.foo -> ajapaik.bar cycle; see issue #123
+        from ajapaik.bar import Thing
+- Do not move heavy logic into import-time side effects. Keep module top levels light.
+
+### ORM and template access patterns (Django)
+
+- Check what you have; don’t dereference relations when you only need the foreign key id.
+    - Prefer `obj.user_id` over `obj.user.id` in Python and templates when only the id is required (avoids implicit DB
+      hits).
+    - Template conditionals should use primitive fields where possible: `{% if rephoto.user_id %}` rather than
+      `{% if rephoto.user %}`.
+    - When passing data to JavaScript, pass ids/primitive values instead of full objects unless the object is actually
+      used.
+- When you do need related objects, fetch them explicitly and efficiently:
+    - Use `select_related()` for single-valued relations and `prefetch_related()` for collections.
+    - Avoid N+1 patterns in loops and template iterations.
+- Avoid redundant defaults that trigger lookups, e.g., don’t use `{{ rephoto.user_id|default:rephoto.user.id }}` when
+  `rephoto.user_id` suffices.
+- Be explicit about truthiness: test for `is not None` where zero is a valid value (e.g., azimuth 0 degrees).
+
 ## Future architecture and tooling
 
 The following tools represent the preferred future stack. They are not necessarily installed or configured in the

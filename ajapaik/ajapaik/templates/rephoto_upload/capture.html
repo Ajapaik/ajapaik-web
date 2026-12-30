@@ -60,12 +60,18 @@
       -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(255,255,255,0.2); 
       color: white; 
-      padding: 12px 20px; 
+      padding: 10px 16px; 
       border-radius: 20px; 
       cursor: pointer; 
-      font-size: 14px; 
+      font-size: 13px; 
       font-weight: 600;
       text-decoration: none;
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .btn-switch.active {
+      background: #fca311;
+      color: #000;
+      border-color: #fca311;
     }
 
     .hint-text {
@@ -234,17 +240,27 @@
       <span id="orientation-hint-text">Soovitus: pööra telefon külili paremaks ühtivuseks</span>
     </div>
 
+    <div id="hidden-overlay-indicator" style="display: none; position: absolute; top: 80px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.75); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,0.25); padding: 8px 16px; border-radius: 20px; font-size: 13px; color: #fff; z-index: 15; text-align: center; pointer-events: none; align-items: center; gap: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.5); white-space: nowrap;">
+      <span>👁</span> <span>{% trans "Historic photo hidden (tap screen to show)" %}</span>
+    </div>
+
     <div class="hint-text">
       <b>Läbipaistvus:</b> ekraani pikemal küljel<br>
-      <b>Zoom:</b> rulli / kaksikpuude<br>
-      <b>Pildista:</b> nupp või vajuta pikalt
+      <b>{% trans "Show/hide:" %}</b> {% trans "tap screen" %}<br>
+      <b>{% trans "Zoom:" %}</b> {% trans "pinch / scroll" %}<br>
+      <b>{% trans "Capture:" %}</b> {% trans "button or long press" %}
     </div>
 
     <div class="top-bar">
+      <div id="gps-badge" class="btn-switch" style="display: inline-flex; align-items: center; gap: 5px; padding: 10px 12px; font-size: 13px;" title="{% trans 'GPS location' %}">
+        <span id="gps-icon">📍</span>
+        <span id="gps-text">GPS...</span>
+      </div>
       <div id="compass-badge" class="btn-switch" style="display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; font-size: 13px;" title="Kompassi suund">
         <span id="compass-icon" style="display:inline-block; transition: transform 0.15s ease;">🧭</span>
         <span id="compass-text">--°</span>
       </div>
+      <button class="btn-switch" id="btn-flip" type="button" title="{% trans 'Flip historic photo' %}" aria-label="{% trans 'Flip historic photo' %}">⇄ {% trans "Flip" %}</button>
       <button class="btn-switch" id="switch-camera">↻ Vaheta kaamerat</button>
       <a href="{% url 'photo' photo.id photo.get_pseudo_slug %}" class="btn-close">Sulge</a>
     </div>
@@ -257,7 +273,7 @@
   <div id="preview-container">
     <div class="split-view">
       <div class="split-pane">
-        <div class="pane-label">Vana foto</div>
+        <div class="pane-label" id="preview-old-label">{% trans "Historic photo" %}</div>
         <img id="preview-old-img" src="" alt="Vana foto preview">
       </div>
       <div class="split-pane">
@@ -321,35 +337,123 @@
     let currentFacingMode = 'environment'; 
     let opacity = 0.5;
     let imgScale = 1;
+    let isFlipped = false;
+    let isOverlayHidden = false;
     let currentUploadScaleFactor = 1;
     let fullCanvas = null;
 
     // GPS & Orientation variables
     let deviceLat = null;
     let deviceLon = null;
+    let deviceAccuracy = null;
+    let deviceGpsTime = null;
+    let watchPositionId = null;
+
+    let capturedLat = null;
+    let capturedLon = null;
+    let capturedAccuracy = null;
+    let capturedYaw = null;
+    let capturedPitch = null;
+    let capturedRoll = null;
+
     let currentYaw = null;
     let currentPitch = null;
     let currentRoll = null;
     let deviceOrientationInitialized = false;
 
-    // Start geolocation immediately on load
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          deviceLat = position.coords.latitude;
-          deviceLon = position.coords.longitude;
-          console.log("GPS coordinates acquired:", deviceLat, deviceLon);
-        },
-        (error) => {
-          console.warn("Geolocation error:", error);
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 0
-        }
-      );
+    {% trans "Historic photo" as t_historic_photo %}
+    {% trans "Historic photo (flipped)" as t_historic_photo_flipped %}
+    {% trans "Waiting for GPS location..." as t_waiting_gps %}
+    {% trans "GPS data:" as t_gps_data %}
+    {% trans "Latitude" as t_gps_lat %}
+    {% trans "Longitude" as t_gps_lon %}
+    {% trans "Accuracy" as t_gps_accuracy %}
+    {% trans "Last update" as t_gps_last_update %}
+    {% trans "Locked on capture" as t_gps_locked %}
+    {% trans "Tracking" as t_gps_tracking %}
+    {% trans "unavailable" as t_gps_unavailable %}
+    {% trans "not received" as t_gps_not_received %}
+    {% trans "not captured yet" as t_gps_not_captured %}
+    {% trans "active (watch)" as t_gps_active %}
+    {% trans "inactive" as t_gps_inactive %}
+    {% trans "s ago" as t_gps_seconds_ago %}
+    {% trans "GPS coordinates have not been received yet." as t_gps_missing_title %}
+    {% trans "Check that the browser has location permission." as t_gps_missing_perm %}
+    {% trans "Outdoors, the first fix may take a few seconds." as t_gps_missing_fix %}
+    const CAPTURE_STRINGS = {
+      historicPhoto: '{{ t_historic_photo|escapejs }}',
+      historicPhotoFlipped: '{{ t_historic_photo_flipped|escapejs }}',
+      waitingForGps: '{{ t_waiting_gps|escapejs }}',
+      gpsData: '{{ t_gps_data|escapejs }}',
+      gpsLat: '{{ t_gps_lat|escapejs }}',
+      gpsLon: '{{ t_gps_lon|escapejs }}',
+      gpsAccuracy: '{{ t_gps_accuracy|escapejs }}',
+      gpsLastUpdate: '{{ t_gps_last_update|escapejs }}',
+      gpsLocked: '{{ t_gps_locked|escapejs }}',
+      gpsTracking: '{{ t_gps_tracking|escapejs }}',
+      gpsUnavailable: '{{ t_gps_unavailable|escapejs }}',
+      gpsNotReceived: '{{ t_gps_not_received|escapejs }}',
+      gpsNotCaptured: '{{ t_gps_not_captured|escapejs }}',
+      gpsActive: '{{ t_gps_active|escapejs }}',
+      gpsInactive: '{{ t_gps_inactive|escapejs }}',
+      gpsSecondsAgo: '{{ t_gps_seconds_ago|escapejs }}',
+      gpsMissingTitle: '{{ t_gps_missing_title|escapejs }}',
+      gpsMissingPerm: '{{ t_gps_missing_perm|escapejs }}',
+      gpsMissingFix: '{{ t_gps_missing_fix|escapejs }}',
+    };
+    const GEO_OPTIONS = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 };
+    const LOCATION_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
+
+    function saveLastLocation(lat, lon) {
+      const now = Date.now();
+      try {
+        localStorage.setItem('ajp_last_location', JSON.stringify({ lat, lon, time: now }));
+        const cookieVal = encodeURIComponent(`${lat.toFixed(6)},${lon.toFixed(6)},${now}`);
+        document.cookie = `ajp_last_loc=${cookieVal}; path=/; max-age=${LOCATION_COOKIE_MAX_AGE}; SameSite=Lax`;
+      } catch (e) {
+        // Ignore storage or cookie restrictions
+      }
     }
+
+    function updateGpsUI() {
+      const badge = document.getElementById('gps-badge');
+      const text = document.getElementById('gps-text');
+      if (!badge || !text) return;
+
+      if (deviceLat !== null && deviceLon !== null) {
+        badge.style.borderColor = 'rgba(76, 175, 80, 0.8)';
+        badge.style.background = 'rgba(76, 175, 80, 0.25)';
+        text.innerText = Number.isFinite(deviceAccuracy) ? `±${Math.round(deviceAccuracy)}m` : 'OK';
+      } else {
+        badge.style.borderColor = 'rgba(255, 152, 0, 0.8)';
+        badge.style.background = 'rgba(255, 152, 0, 0.2)';
+        text.innerText = 'GPS...';
+      }
+    }
+
+    function handleGpsPosition(position) {
+      deviceLat = position.coords.latitude;
+      deviceLon = position.coords.longitude;
+      deviceAccuracy = position.coords.accuracy;
+      deviceGpsTime = Date.now();
+      updateGpsUI();
+      saveLastLocation(deviceLat, deviceLon);
+    }
+
+    function startGpsWatch(requestInitialFix) {
+      if (!navigator.geolocation || watchPositionId !== null) return;
+      const onError = (error) => console.warn('Geolocation error:', error);
+      if (requestInitialFix) {
+        navigator.geolocation.getCurrentPosition(handleGpsPosition, onError, GEO_OPTIONS);
+      }
+      try {
+        watchPositionId = navigator.geolocation.watchPosition(handleGpsPosition, onError, GEO_OPTIONS);
+      } catch (e) {
+        console.warn('watchPosition failed:', e);
+      }
+    }
+
+    startGpsWatch(true);
 
     let orientationEventsCount = 0;
     let lastEventRaw = null;
@@ -474,6 +578,9 @@
     let startX = 0;
     let startY = 0;
     let startOpacity = 0;
+    let hasMoved = false;
+    let startTime = 0;
+    let longTapTriggered = false;
     let isLandscape = window.innerWidth > window.innerHeight;
 
     window.addEventListener('resize', () => {
@@ -485,7 +592,9 @@
 
     function startLongTap() {
       cancelLongTap();
+      longTapTriggered = false;
       longTapTimer = setTimeout(() => {
+        longTapTriggered = true;
         capturePhoto();
       }, LONG_TAP_DURATION);
     }
@@ -498,15 +607,19 @@
     }
 
     function checkDragCancelLongTap(currentX, currentY) {
-      if (Math.abs(currentX - startX) > 10 || Math.abs(currentY - startY) > 10) {
+      if (Math.hypot(currentX - startX, currentY - startY) > 10) {
+        hasMoved = true;
         cancelLongTap();
       }
     }
 
     container.addEventListener('mousedown', (e) => {
-      if(e.target.closest('button') || e.target.closest('a')) return;
+      if(e.target.closest('button') || e.target.closest('a') || e.target.closest('.btn-switch')) return;
       requestOrientationPermission();
       isDragging = true;
+      hasMoved = false;
+      longTapTriggered = false;
+      startTime = Date.now();
       startX = e.clientX;
       startY = e.clientY;
       startOpacity = opacity;
@@ -516,16 +629,28 @@
     window.addEventListener('mousemove', (e) => {
       if (!isDragging) return;
       checkDragCancelLongTap(e.clientX, e.clientY);
-      
-      let delta = isLandscape ? (e.clientX - startX) : (e.clientY - startY);
-      let newOpacity = startOpacity + (delta / 300);
-      opacity = Math.max(0, Math.min(1, newOpacity));
-      updateOverlay();
+      if (hasMoved) {
+        if (isOverlayHidden) {
+          isOverlayHidden = false;
+        }
+        let delta = isLandscape ? (e.clientX - startX) : (e.clientY - startY);
+        let newOpacity = startOpacity + (delta / 300);
+        opacity = Math.max(0, Math.min(1, newOpacity));
+        updateOverlay();
+      }
     });
 
     window.addEventListener('mouseup', () => {
-      cancelLongTap();
-      isDragging = false;
+      if (isDragging) {
+        cancelLongTap();
+        const duration = Date.now() - startTime;
+        if (!hasMoved && !longTapTriggered && duration < 400) {
+          // Single tap / click: toggle overlay visibility
+          isOverlayHidden = !isOverlayHidden;
+          updateOverlay();
+        }
+        isDragging = false;
+      }
     });
 
     container.addEventListener('wheel', (e) => {
@@ -540,17 +665,21 @@
     let startScale = 1;
 
     container.addEventListener('touchstart', (e) => {
-      if(e.target.closest('button') || e.target.closest('a')) return;
+      if(e.target.closest('button') || e.target.closest('a') || e.target.closest('.btn-switch')) return;
       requestOrientationPermission();
       
       if (e.touches.length === 1) {
         isDragging = true;
+        hasMoved = false;
+        longTapTriggered = false;
+        startTime = Date.now();
         startX = e.touches[0].clientX;
         startY = e.touches[0].clientY;
         startOpacity = opacity;
         startLongTap();
       } else if (e.touches.length === 2) {
         isDragging = false;
+        hasMoved = true;
         cancelLongTap();
         initialPinchDistance = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
@@ -561,16 +690,20 @@
     });
 
     container.addEventListener('touchmove', (e) => {
-      if(e.target.closest('button') || e.target.closest('a')) return;
+      if(e.target.closest('button') || e.target.closest('a') || e.target.closest('.btn-switch')) return;
       e.preventDefault(); 
       
       if (e.touches.length === 1 && isDragging) {
         checkDragCancelLongTap(e.touches[0].clientX, e.touches[0].clientY);
-        
-        let delta = isLandscape ? (e.touches[0].clientX - startX) : (e.touches[0].clientY - startY);
-        let newOpacity = startOpacity + (delta / 300);
-        opacity = Math.max(0, Math.min(1, newOpacity));
-        updateOverlay();
+        if (hasMoved) {
+          if (isOverlayHidden) {
+            isOverlayHidden = false;
+          }
+          let delta = isLandscape ? (e.touches[0].clientX - startX) : (e.touches[0].clientY - startY);
+          let newOpacity = startOpacity + (delta / 300);
+          opacity = Math.max(0, Math.min(1, newOpacity));
+          updateOverlay();
+        }
       } else if (e.touches.length === 2 && initialPinchDistance) {
         const currentDistance = Math.hypot(
           e.touches[0].clientX - e.touches[1].clientX,
@@ -588,15 +721,43 @@
         initialPinchDistance = null;
       }
       if (e.touches.length === 0) {
-        isDragging = false;
+        if (isDragging) {
+          const duration = Date.now() - startTime;
+          if (!hasMoved && !longTapTriggered && duration < 400) {
+            // Single tap: toggle overlay visibility
+            isOverlayHidden = !isOverlayHidden;
+            updateOverlay();
+          }
+          isDragging = false;
+        }
       }
     });
 
     function updateOverlay() {
-      overlay.style.opacity = opacity;
-      overlay.style.transform = `scale(${imgScale})`;
+      const hiddenIndicator = document.getElementById('hidden-overlay-indicator');
+      if (isOverlayHidden) {
+        overlay.style.opacity = '0';
+        overlay.style.visibility = 'hidden';
+        if (hiddenIndicator) hiddenIndicator.style.display = 'inline-flex';
+      } else {
+        overlay.style.opacity = opacity;
+        overlay.style.visibility = 'visible';
+        if (hiddenIndicator) hiddenIndicator.style.display = 'none';
+      }
+      const scaleX = isFlipped ? -imgScale : imgScale;
+      overlay.style.transform = `scale(${scaleX}, ${imgScale})`;
     }
     updateOverlay();
+
+    const flipBtn = document.getElementById('btn-flip');
+    if (flipBtn) {
+      flipBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        isFlipped = !isFlipped;
+        flipBtn.classList.toggle('active', isFlipped);
+        updateOverlay();
+      });
+    }
 
     async function initCamera() {
       if (!navigator.mediaDevices) {
@@ -712,7 +873,22 @@
       fullCanvas.height = tempCanvas.height;
       fullCanvas.getContext('2d').drawImage(tempCanvas, 0, 0);
 
+      // Lock exact position and compass at the moment of taking the photo
+      capturedLat = deviceLat;
+      capturedLon = deviceLon;
+      capturedAccuracy = deviceAccuracy;
+      capturedYaw = currentYaw;
+      capturedPitch = currentPitch;
+      capturedRoll = currentRoll;
+
       previewOldImg.src = overlay.src;
+      previewOldImg.style.transform = isFlipped ? 'scaleX(-1)' : 'none';
+      const previewOldLabel = document.getElementById('preview-old-label');
+      if (previewOldLabel) {
+        previewOldLabel.innerText = isFlipped
+          ? CAPTURE_STRINGS.historicPhotoFlipped
+          : CAPTURE_STRINGS.historicPhoto;
+      }
       document.getElementById('camera-container').style.display = 'none';
       previewContainer.style.display = 'block';
       // Exit fullscreen if active so system toasts do not obscure controls
@@ -762,12 +938,53 @@
       });
     }
 
+    const gpsBadge = document.getElementById('gps-badge');
+    if (gpsBadge) {
+      gpsBadge.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const ageText = deviceGpsTime
+          ? `${Math.round((Date.now() - deviceGpsTime) / 1000)} ${CAPTURE_STRINGS.gpsSecondsAgo}`
+          : CAPTURE_STRINGS.gpsNotReceived;
+        const lockedText = capturedLat !== null && capturedLon !== null
+          ? `${capturedLat.toFixed(6)}, ${capturedLon.toFixed(6)}`
+          : CAPTURE_STRINGS.gpsNotCaptured;
+        const lines = [
+          CAPTURE_STRINGS.gpsData,
+          `• ${CAPTURE_STRINGS.gpsLat}: ${deviceLat !== null ? deviceLat.toFixed(6) : CAPTURE_STRINGS.gpsUnavailable}`,
+          `• ${CAPTURE_STRINGS.gpsLon}: ${deviceLon !== null ? deviceLon.toFixed(6) : CAPTURE_STRINGS.gpsUnavailable}`,
+          `• ${CAPTURE_STRINGS.gpsAccuracy}: ${deviceAccuracy !== null ? `±${Math.round(deviceAccuracy)} m` : CAPTURE_STRINGS.gpsUnavailable}`,
+          `• ${CAPTURE_STRINGS.gpsLastUpdate}: ${ageText}`,
+          `• ${CAPTURE_STRINGS.gpsLocked}: ${lockedText}`,
+          `• ${CAPTURE_STRINGS.gpsTracking}: ${watchPositionId !== null ? CAPTURE_STRINGS.gpsActive : CAPTURE_STRINGS.gpsInactive}`,
+        ];
+        if (deviceLat === null) {
+          lines.push(
+            '',
+            `⚠️ ${CAPTURE_STRINGS.gpsMissingTitle}`,
+            `• ${CAPTURE_STRINGS.gpsMissingPerm}`,
+            `• ${CAPTURE_STRINGS.gpsMissingFix}`,
+          );
+        }
+        alert(lines.join('\n'));
+      });
+    }
+
     function stopCamera() {
       if (video && video.srcObject) {
         try {
           video.srcObject.getTracks().forEach(track => track.stop());
-        } catch (e) {}
+        } catch (e) {
+          // Ignore track stop errors
+        }
         video.srcObject = null;
+      }
+      if (watchPositionId !== null && navigator.geolocation) {
+        try {
+          navigator.geolocation.clearWatch(watchPositionId);
+        } catch (e) {
+          // Ignore clearWatch errors
+        }
+        watchPositionId = null;
       }
     }
 
@@ -776,14 +993,46 @@
       document.getElementById('camera-container').style.display = 'block';
       // Hide upload button again until a new photo is captured
       uploadBtn.style.display = 'none';
+      isOverlayHidden = false;
+      updateOverlay();
       if (!video.srcObject || !video.srcObject.active) {
         initCamera();
       }
+      startGpsWatch(false);
     });
 
-    uploadBtn.addEventListener('click', () => {
+    let isSaving = false;
+    function setSavingState(saving) {
+      isSaving = saving;
+      uploadBtn.disabled = saving;
+      uploadBtn.style.pointerEvents = saving ? 'none' : '';
+      uploadBtn.style.opacity = saving ? '0.5' : '1';
+    }
+
+    function waitForQuickGpsFix() {
+      return new Promise((resolve) => {
+        const timeout = setTimeout(() => resolve(null), 3000);
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            clearTimeout(timeout);
+            resolve(pos.coords);
+          },
+          () => {
+            clearTimeout(timeout);
+            resolve(null);
+          },
+          { enableHighAccuracy: true, timeout: 3000, maximumAge: 0 },
+        );
+      });
+    }
+
+    uploadBtn.addEventListener('click', async () => {
+      if (isSaving) return;
+      setSavingState(true);
+
       // Require login before uploading
       if (!userIsAuthenticated || !userIsSocialConnected) {
+        setSavingState(false);
         try {
           if (typeof window.openLoginModal === 'function') {
             window.openLoginModal('rephoto');
@@ -805,6 +1054,30 @@
         </div>
       `;
       loadingOverlay.style.display = 'flex';
+
+      // Pick exact coordinates locked at the moment of capture, falling back to latest device reading
+      let finalLat = capturedLat ?? deviceLat;
+      let finalLon = capturedLon ?? deviceLon;
+      const finalYaw = capturedYaw ?? currentYaw;
+      const finalPitch = capturedPitch ?? currentPitch;
+      const finalRoll = capturedRoll ?? currentRoll;
+      let finalAccuracy = capturedAccuracy ?? deviceAccuracy;
+
+      // If coordinates were still not resolved (e.g. shot immediately after open), wait up to 3s for a quick fix
+      if ((finalLat === null || finalLon === null) && navigator.geolocation) {
+        const statusEl = document.getElementById('loading-overlay-status');
+        if (statusEl) statusEl.innerText = CAPTURE_STRINGS.waitingForGps;
+        try {
+          const coords = await waitForQuickGpsFix();
+          if (coords) {
+            finalLat = coords.latitude;
+            finalLon = coords.longitude;
+            finalAccuracy = coords.accuracy;
+          }
+        } catch (e) {
+          // Proceed without GPS fix if geolocation fails
+        }
+      }
       
       const scaleFactor = currentUploadScaleFactor;
       const metadata = JSON.stringify({
@@ -812,11 +1085,13 @@
         ajapaik_parent_photo_id: {{ photo.id }},
         scale_factor: scaleFactor,
         created_at: Date.now(),
-        lat: deviceLat,
-        lon: deviceLon,
-        yaw: currentYaw,
-        pitch: currentPitch,
-        roll: currentRoll
+        lat: finalLat,
+        lon: finalLon,
+        yaw: finalYaw,
+        pitch: finalPitch,
+        roll: finalRoll,
+        accuracy: finalAccuracy,
+        flip: isFlipped ? 1 : 0
       });
 
       Promise.all([
@@ -841,15 +1116,18 @@
           scaleFactor: scaleFactor,
           uploadUrl: '{% url "rephoto_upload" photo.id %}',
           redirectUrl: '{% url "photo" photo.id photo.get_pseudo_slug %}',
-          lat: deviceLat,
-          lon: deviceLon,
-          yaw: currentYaw,
-          pitch: currentPitch,
-          roll: currentRoll
+          lat: finalLat,
+          lon: finalLon,
+          yaw: finalYaw,
+          pitch: finalPitch,
+          roll: finalRoll,
+          accuracy: finalAccuracy,
+          flip: isFlipped ? 1 : 0
         }).catch(error => {
           console.error('Error queueing upload:', error);
           alert('Viga järjekorda lisamisel');
           loadingOverlay.style.display = 'none';
+          setSavingState(false);
         });
       });
     });

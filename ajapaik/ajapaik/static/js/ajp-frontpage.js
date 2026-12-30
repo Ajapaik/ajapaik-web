@@ -18,6 +18,248 @@
         if (!window.userLon && getQueryParameterByName('lon')) {
             window.userLon = Number.parseFloat(getQueryParameterByName('lon'));
         }
+
+        const HIGH_ACCURACY_GEO_OPTIONS = {
+            enableHighAccuracy: true,
+            timeout: 15000,
+            maximumAge: 0,
+        };
+        const FAST_GEO_OPTIONS = {
+            enableHighAccuracy: false,
+            timeout: 3000,
+            maximumAge: 120000,
+        };
+        const LOCATION_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
+        const SIGNIFICANT_DISTANCE_METERS = 30;
+        const LOCATION_STATUS_CONFIG = {
+            detecting: {
+                showSpinner: true,
+                showIcon: false,
+                disableRefresh: true,
+                spinRefresh: false,
+                defaultMessage: 'Detecting location...',
+            },
+            refreshing: {
+                showSpinner: true,
+                showIcon: false,
+                disableRefresh: true,
+                spinRefresh: true,
+                defaultMessage: 'Refreshing location...',
+            },
+            found: {
+                showSpinner: false,
+                showIcon: true,
+                disableRefresh: false,
+                spinRefresh: false,
+                defaultMessage: 'Showing nearest photos to your location',
+            },
+            error: {
+                showSpinner: false,
+                showIcon: false,
+                disableRefresh: false,
+                spinRefresh: false,
+                defaultMessage: 'Could not determine location. Check GPS permissions.',
+            },
+        };
+
+        const translateText = function (message) {
+            return typeof gettext === 'function' ? gettext(message) : message;
+        };
+
+        const updateLocationStatus = function (status, customText) {
+            const bar = $('#ajp-rephoto-location-bar');
+            if (!bar.length) {
+                return;
+            }
+            if (status === 'hide') {
+                bar.addClass('d-none');
+                return;
+            }
+            const config = LOCATION_STATUS_CONFIG[status];
+            if (!config) {
+                return;
+            }
+            bar.removeClass('d-none');
+            $('#ajp-location-spinner').toggleClass('d-none', !config.showSpinner);
+            $('#ajp-location-status-icon').toggleClass('d-none', !config.showIcon);
+            $('#ajp-location-status-text').text(
+                customText || translateText(config.defaultMessage),
+            );
+            $('#ajp-btn-refresh-location')
+                .prop('disabled', config.disableRefresh)
+                .toggleClass('disabled', config.disableRefresh);
+            $('#ajp-refresh-icon').toggleClass('ajp-spin-icon', config.spinRefresh);
+        };
+
+        const showTemporaryLocationMessage = function (message) {
+            updateLocationStatus('found', translateText(message));
+            setTimeout(function () {
+                if (window.order1 === 'closest' && window.userLat) {
+                    updateLocationStatus('found');
+                }
+            }, 2500);
+        };
+
+        window.saveUserLocationCache = function (lat, lon) {
+            const parsedLat = Number.parseFloat(lat);
+            const parsedLon = Number.parseFloat(lon);
+            if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLon)) {
+                return;
+            }
+            const now = Date.now();
+            try {
+                localStorage.setItem(
+                    'ajp_last_location',
+                    JSON.stringify({ lat: parsedLat, lon: parsedLon, time: now }),
+                );
+            } catch (e) {
+                // Ignore localStorage restrictions
+            }
+            try {
+                const cookieValue = encodeURIComponent(
+                    parsedLat.toFixed(6) + ',' + parsedLon.toFixed(6) + ',' + now,
+                );
+                document.cookie =
+                    'ajp_last_loc=' +
+                    cookieValue +
+                    '; path=/; max-age=' +
+                    LOCATION_COOKIE_MAX_AGE_SECONDS +
+                    '; SameSite=Lax';
+            } catch (e) {
+                // Ignore cookie write restrictions
+            }
+        };
+
+        window.calculateDistanceMeters = function (lat1, lon1, lat2, lon2) {
+            const earthRadiusMeters = 6371e3;
+            const lat1Rad = (lat1 * Math.PI) / 180;
+            const lat2Rad = (lat2 * Math.PI) / 180;
+            const deltaLatRad = ((lat2 - lat1) * Math.PI) / 180;
+            const deltaLonRad = ((lon2 - lon1) * Math.PI) / 180;
+            const haversine =
+                Math.sin(deltaLatRad / 2) * Math.sin(deltaLatRad / 2) +
+                Math.cos(lat1Rad) *
+                    Math.cos(lat2Rad) *
+                    Math.sin(deltaLonRad / 2) *
+                    Math.sin(deltaLonRad / 2);
+            const centralAngle =
+                2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
+            return earthRadiusMeters * centralAngle;
+        };
+
+        const syncFrontpageLocationUi = function () {
+            if (typeof syncStateToUrl === 'function') {
+                syncStateToUrl();
+            }
+            if (typeof syncFilteringHighlights === 'function') {
+                syncFilteringHighlights();
+            }
+        };
+
+        window.refreshUserLocation = function () {
+            updateLocationStatus('refreshing');
+            if (typeof window.getGeolocation !== 'function') {
+                return;
+            }
+            window.getGeolocation(
+                function (location) {
+                    $('#ajp-loading-overlay').hide();
+                    $('#ajp-geolocation-error').hide();
+                    window.userLat = location.coords.latitude;
+                    window.userLon = location.coords.longitude;
+                    window.userLocationIsCached = false;
+                    window.saveUserLocationCache(window.userLat, window.userLon);
+                    window.showPhotos = true;
+                    window.order1 = 'closest';
+                    showTemporaryLocationMessage('Location updated!');
+                    syncFrontpageLocationUi();
+                    if (typeof window.updateFrontpagePhotosAsync === 'function') {
+                        window.updateFrontpagePhotosAsync();
+                    }
+                },
+                function (err) {
+                    $('#ajp-loading-overlay').hide();
+                    console.warn('Geolocation error:', err);
+                    updateLocationStatus('error');
+                },
+                HIGH_ACCURACY_GEO_OPTIONS,
+            );
+        };
+
+        $(document).on('click', '#ajp-btn-refresh-location', function (e) {
+            e.preventDefault();
+            window.refreshUserLocation();
+        });
+
+        const restoreCachedLocationFromStorage = function () {
+            if (window.userLat && window.userLon) {
+                return;
+            }
+            try {
+                const cachedLocStr = localStorage.getItem('ajp_last_location');
+                if (!cachedLocStr) {
+                    return;
+                }
+                const cachedLoc = JSON.parse(cachedLocStr);
+                if (cachedLoc && cachedLoc.lat && cachedLoc.lon) {
+                    window.userLat = cachedLoc.lat;
+                    window.userLon = cachedLoc.lon;
+                    window.userLocationIsCached = true;
+                    window.saveUserLocationCache(window.userLat, window.userLon);
+                    if (typeof window.updateFrontpagePhotosAsync === 'function') {
+                        window.updateFrontpagePhotosAsync();
+                    }
+                }
+            } catch (e) {
+                // Ignore localStorage parse or access errors
+            }
+        };
+
+        const applyFreshRephotoLocation = function (location) {
+            $('#ajp-loading-overlay').hide();
+            $('#ajp-geolocation-error').hide();
+            const newLat = location.coords.latitude;
+            const newLon = location.coords.longitude;
+            const prevLat = window.userLat;
+            const prevLon = window.userLon;
+            const wasCached = window.userLocationIsCached;
+
+            window.userLat = newLat;
+            window.userLon = newLon;
+            window.userLocationIsCached = false;
+            window.saveUserLocationCache(newLat, newLon);
+
+            const movedSignificantDistance =
+                !wasCached ||
+                !prevLat ||
+                !prevLon ||
+                window.calculateDistanceMeters(prevLat, prevLon, newLat, newLon) >=
+                    SIGNIFICANT_DISTANCE_METERS;
+
+            window.showPhotos = true;
+            window.order1 = 'closest';
+            showTemporaryLocationMessage('Location confirmed!');
+            syncFrontpageLocationUi();
+
+            // Only reload photo grid if location changed significantly (>30m) or was not previously loaded
+            if (
+                movedSignificantDistance &&
+                typeof window.updateFrontpagePhotosAsync === 'function'
+            ) {
+                window.updateFrontpagePhotosAsync();
+            }
+        };
+
+        const handleRephotoLocationError = function (err) {
+            $('#ajp-loading-overlay').hide();
+            console.warn('Geolocation error:', err);
+            if (!window.userLat || !window.userLon) {
+                updateLocationStatus('error');
+            } else if (window.userLocationIsCached) {
+                updateLocationStatus('found', translateText('Showing last known location'));
+            }
+        };
+
         if (getQueryParameterByName('mode') === 'rephoto') {
             window.order1 = 'closest';
             window.order2 = null;
@@ -26,35 +268,46 @@
             $('#ajp-album-selection').addClass('ajp-invisible d-none');
             $('#ajp-frontpage-historic-photos').removeClass('ajp-invisible d-none');
             $('#ajp-mobile-rephoto-banner').addClass('d-none');
+            $('#ajp-rephoto-location-bar').removeClass('d-none');
             $('#album-filters-div').addClass('d-none');
             $('#picture-filters-div').removeClass('d-none');
-            $('#ajp-header-selected-mode').find('i, span.material-icons').not('#ajp-header-arrow-drop-down').hide().addClass('d-none');
+            $('#ajp-header-selected-mode')
+                .find('i, span.material-icons')
+                .not('#ajp-header-arrow-drop-down')
+                .hide()
+                .addClass('d-none');
             $('#ajp-header-nearby-rephotos-icon').removeClass('d-none').show();
             if (typeof window.updateModeSelection === 'function') {
                 window.updateModeSelection(true);
             }
-            if (!window.userLat || !window.userLon) {
+
+            restoreCachedLocationFromStorage();
+
+            if (window.userLocationIsCached) {
+                updateLocationStatus(
+                    'detecting',
+                    translateText('Showing last known area · Refining...'),
+                );
+            } else if (!window.userLat || !window.userLon) {
                 window.useButtonLink = false;
-                if (typeof window.getGeolocation === 'function') {
-                    window.getGeolocation(function (location) {
-                        $('#ajp-loading-overlay').hide();
-                        $('#ajp-geolocation-error').hide();
-                        window.userLat = location.coords.latitude;
-                        window.userLon = location.coords.longitude;
-                        window.showPhotos = true;
-                        window.order1 = 'closest';
-                        if (typeof syncStateToUrl === 'function') syncStateToUrl();
-                        if (typeof syncFilteringHighlights === 'function') syncFilteringHighlights();
-                        if (typeof window.updateFrontpagePhotosAsync === 'function') window.updateFrontpagePhotosAsync();
-                    }, function (err) {
-                        $('#ajp-loading-overlay').hide();
-                        window.showPhotos = true;
-                        window.order1 = 'closest';
-                        if (typeof syncStateToUrl === 'function') syncStateToUrl();
-                        if (typeof syncFilteringHighlights === 'function') syncFilteringHighlights();
-                        if (typeof window.updateFrontpagePhotosAsync === 'function') window.updateFrontpagePhotosAsync();
-                    });
-                }
+                updateLocationStatus('detecting');
+            } else {
+                updateLocationStatus('found');
+            }
+
+            // Two-step geolocation: first fast cached fix if available, then active high-accuracy GPS
+            if (typeof window.getGeolocation === 'function') {
+                window.getGeolocation(
+                    applyFreshRephotoLocation,
+                    function () {
+                        window.getGeolocation(
+                            applyFreshRephotoLocation,
+                            handleRephotoLocationError,
+                            HIGH_ACCURACY_GEO_OPTIONS,
+                        );
+                    },
+                    FAST_GEO_OPTIONS,
+                );
             }
         }
         let pagingNextButton = $('#ajp-paging-next-button'),
@@ -208,6 +461,13 @@
                     } else {
                         orderingString = gettext('Pictures closest to you');
                     }
+                    if (!window.userLat || !window.userLon) {
+                        updateLocationStatus('detecting');
+                    } else {
+                        updateLocationStatus('found');
+                    }
+                } else {
+                    updateLocationStatus('hide');
                 }
                 if (window.order2 === 'comments') {
                     $('#ajp-comments-filter-icon').attr('class', 'ajp-white');
@@ -885,7 +1145,12 @@
                 $('#ajp-geolocation-error').hide();
                 window.userLat = location.coords.latitude;
                 window.userLon = location.coords.longitude;
+                window.userLocationIsCached = false;
+                if (typeof window.saveUserLocationCache === 'function') {
+                    window.saveUserLocationCache(window.userLat, window.userLon);
+                }
                 window.showPhotos = true;
+                updateLocationStatus('found');
                 if (typeof window.updateModeSelection === 'function') {
                     window.updateModeSelection(true);
                 }
@@ -913,7 +1178,16 @@
             }
             if (!window.userLat || !window.userLon) {
                 window.useButtonLink = false;
-                window.getGeolocation(window.handleGeolocation);
+                updateLocationStatus('detecting');
+                window.getGeolocation(
+                    window.handleGeolocation,
+                    function () {
+                        updateLocationStatus('error');
+                    },
+                    HIGH_ACCURACY_GEO_OPTIONS,
+                );
+            } else {
+                updateLocationStatus('found');
             }
         }
         if (parseInt(getQueryParameterByName('locationToolsOpen'), 10) === 1) {
@@ -1040,23 +1314,27 @@
                         if (!window.userLat || !window.userLon) {
                             window.useButtonLink = false;
                             $('#ajp-loading-overlay').show();
+                            updateLocationStatus('detecting');
                             if (typeof window.getGeolocation === 'function') {
                                 window.getGeolocation(function (location) {
                                     $('#ajp-loading-overlay').hide();
                                     $('#ajp-geolocation-error').hide();
                                     window.userLat = location.coords.latitude;
                                     window.userLon = location.coords.longitude;
+                                    updateLocationStatus('found');
                                     syncStateToUrl();
                                     syncFilteringHighlights();
                                     updateModeSelection();
                                 }, function () {
                                     $('#ajp-loading-overlay').hide();
+                                    updateLocationStatus('error');
                                     syncStateToUrl();
                                     syncFilteringHighlights();
                                     updateModeSelection();
-                                });
+                                }, HIGH_ACCURACY_GEO_OPTIONS);
                             }
                         } else {
+                            updateLocationStatus('found');
                             syncStateToUrl();
                             syncFilteringHighlights();
                             updateModeSelection();

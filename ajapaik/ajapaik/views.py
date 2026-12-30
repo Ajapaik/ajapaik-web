@@ -2,6 +2,7 @@ import json
 import logging
 import urllib
 from time import time
+from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
 from django.conf import settings
@@ -374,6 +375,26 @@ def _get_gallery_view_name(rephoto_author: str | None, album: str | None):
     return album or ""
 
 
+def _parse_last_location_cookie(
+    cookie_value: str | None,
+) -> tuple[float, float, float] | None:
+    if not cookie_value:
+        return None
+    try:
+        parts = unquote(cookie_value).split(",")
+        if len(parts) < 2:
+            return None
+        c_lat = float(parts[0])
+        c_lon = float(parts[1])
+        c_time = float(parts[2]) if len(parts) >= 3 else 0.0
+    except (ValueError, TypeError):
+        return None
+    if not (-90 <= c_lat <= 90 and -180 <= c_lon <= 180):
+        return None
+    age_seconds = (time() * 1000 - c_time) / 1000 if c_time > 0 else 0.0
+    return c_lat, c_lon, age_seconds
+
+
 def frontpage(request):
     profile = request.get_user().profile
     form = GalleryFilteringForm(request.GET)
@@ -384,6 +405,18 @@ def frontpage(request):
     is_rephoto_mode = request.GET.get("mode") == "rephoto"
     if is_rephoto_mode and not form.cleaned_data.get("order1"):
         form.cleaned_data["order1"] = "closest"
+
+    cached_lat = None
+    cached_lon = None
+    cached_location_age = None
+    if (form.cleaned_data.get("order1") == "closest" or is_rephoto_mode) and (
+        not form.cleaned_data.get("lat") or not form.cleaned_data.get("lon")
+    ):
+        parsed_loc = _parse_last_location_cookie(request.COOKIES.get("ajp_last_loc"))
+        if parsed_loc is not None:
+            cached_lat, cached_lon, cached_location_age = parsed_loc
+            form.cleaned_data["lat"] = cached_lat
+            form.cleaned_data["lon"] = cached_lon
 
     show_photos = bool(
         request.GET.get("order1") or request.GET.get("album") or is_rephoto_mode
@@ -402,6 +435,9 @@ def frontpage(request):
         "last_geotagged_photo_id": last_geotagged_photo.id
         if last_geotagged_photo
         else None,
+        "cached_lat": cached_lat,
+        "cached_lon": cached_lon,
+        "cached_location_age": cached_location_age,
     }
 
     if not show_photos:
@@ -450,6 +486,13 @@ def frontpage_async_data(request):
 
     if not form.is_valid():
         return JsonResponse({"error": "Invalid query parameters"}, status=400)
+
+    if form.cleaned_data.get("order1") == "closest" and (
+        not form.cleaned_data.get("lat") or not form.cleaned_data.get("lon")
+    ):
+        parsed_loc = _parse_last_location_cookie(request.COOKIES.get("ajp_last_loc"))
+        if parsed_loc is not None:
+            form.cleaned_data["lat"], form.cleaned_data["lon"], _ = parsed_loc
 
     data = get_filtered_data_for_gallery(profile, form.cleaned_data)
     output = GalleryResultsSerializer(data, context={"request": request}).data

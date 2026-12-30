@@ -14,6 +14,7 @@ from urllib.request import urlopen
 
 import numpy
 import requests
+from PIL import Image, ImageOps
 from bulk_update.manager import BulkUpdateManager
 from django.apps import apps
 from django.conf import settings
@@ -73,7 +74,6 @@ from django_comments_xtd.models import DISLIKEDIT_FLAG, LIKEDIT_FLAG, XtdComment
 from geopy.distance import great_circle
 from haystack import connections
 from pandas import DataFrame, Series
-from PIL import Image, ImageOps
 from sklearn.cluster import DBSCAN
 from sorl.thumbnail import delete, get_thumbnail
 
@@ -81,6 +81,7 @@ from ajapaik.ajapaik.phash import phash
 from ajapaik.utils import angle_diff, average_angle
 
 logger = logging.getLogger(__name__)
+
 
 # Implement count estimate as custom function per
 # https://wiki.postgresql.org/wiki/Count_estimate
@@ -187,9 +188,9 @@ def _calc_trustworthiness(user_id):
         return 0.001
 
     trust = (
-        float(1 - 0.9 ** float(correct_tries))
-        * float(correct_tries)
-        / float(total_tries)
+            float(1 - 0.9 ** float(correct_tries))
+            * float(correct_tries)
+            / float(total_tries)
     )
     trust = max(trust, 0.01)
 
@@ -399,10 +400,10 @@ class Album(Model):
                 self.lon = random_photo_with_location.lon
 
         if (
-            self.lat
-            and self.lon
-            and self.lat != self.original_lat
-            and self.lon != self.original_lon
+                self.lat
+                and self.lon
+                and self.lat != self.original_lat
+                and self.lon != self.original_lon
         ):
             self.geography = Point(x=float(self.lon), y=float(self.lat), srid=4326)
 
@@ -970,8 +971,8 @@ class Photo(Model):
             )
             ret.user_already_confirmed = False
         if ret_last_confirm_geotag_by_this_user and (
-            ret.lat == ret_last_confirm_geotag_by_this_user.lat
-            and ret.lon == ret_last_confirm_geotag_by_this_user.lon
+                ret.lat == ret_last_confirm_geotag_by_this_user.lat
+                and ret.lon == ret_last_confirm_geotag_by_this_user.lon
         ):
             ret.user_already_confirmed = True
         if ret:
@@ -1131,8 +1132,8 @@ class Photo(Model):
 
             elif rotation_degrees == 180 or rotation_degrees == -180:
                 face_recognition_rectangle.coordinates = (
-                    f"[{self.height - int(bottom)!s}, {self.width - int(left)!s},"
-                    + f"{self.height - int(top)!s}, {self.width - int(right)!s}]"
+                        f"[{self.height - int(bottom)!s}, {self.width - int(left)!s},"
+                        + f"{self.height - int(top)!s}, {self.width - int(right)!s}]"
                 )
 
             elif rotation_degrees == 270 or rotation_degrees == -90:
@@ -1373,13 +1374,13 @@ class Photo(Model):
         kwargs = {**kwargs, "force_insert": False}
 
         if (
-            self.lat
-            and self.lon
-            and (
+                self.lat
+                and self.lon
+                and (
                 self.geography is None
                 or self.geography.x != float(self.lon)
                 or self.geography.y != float(self.lat)
-            )
+        )
         ):
             self.geography = Point(x=float(self.lon), y=float(self.lat), srid=4326)
             self.reverse_geocode_location()
@@ -1662,37 +1663,37 @@ class ImageSimilarity(Model):
             second_suggestion = 0 if self.similarity_type == 2 else 2
 
             if suggestions.filter(similarity_type=self.similarity_type).count() >= (
-                suggestions.filter(similarity_type=second_suggestion).count() - 1
+                    suggestions.filter(similarity_type=second_suggestion).count() - 1
             ) and suggestions.filter(similarity_type=self.similarity_type).count() >= (
-                suggestions.filter(similarity_type=first_suggestion).count() - 1
+                    suggestions.filter(similarity_type=first_suggestion).count() - 1
             ):
                 suggestion.proposer = self.user_last_modified
                 image_similarity.similarity_type = self.similarity_type
 
                 if self.similarity_type == 0:
                     has_similar = (
-                        ImageSimilarity.objects.filter(
-                            Q(from_photo_id=image_similarity.from_photo_id)
-                            & Q(to_photo_id=image_similarity.to_photo_id)
-                            & Q(similarity_type__gt=0)
-                        ).first()
-                        is not None
+                            ImageSimilarity.objects.filter(
+                                Q(from_photo_id=image_similarity.from_photo_id)
+                                & Q(to_photo_id=image_similarity.to_photo_id)
+                                & Q(similarity_type__gt=0)
+                            ).first()
+                            is not None
                     )
                     image_similarity.from_photo.has_similar = has_similar
                     image_similarity.to_photo.has_similar = has_similar
 
         image_similarity.save()
         image_similarity.to_photo.has_similar = (
-            ImageSimilarity.objects.filter(from_photo_id=image_similarity.from_photo_id)
-            .exclude(similarity_type=0)
-            .first()
-            is not None
+                ImageSimilarity.objects.filter(from_photo_id=image_similarity.from_photo_id)
+                .exclude(similarity_type=0)
+                .first()
+                is not None
         )
         image_similarity.from_photo.has_similar = (
-            ImageSimilarity.objects.filter(from_photo_id=image_similarity.to_photo_id)
-            .exclude(similarity_type=0)
-            .first()
-            is not None
+                ImageSimilarity.objects.filter(from_photo_id=image_similarity.to_photo_id)
+                .exclude(similarity_type=0)
+                .first()
+                is not None
         )
         image_similarity.from_photo.save()
         image_similarity.to_photo.save()
@@ -1725,7 +1726,7 @@ class ImageSimilarity(Model):
 
     @staticmethod
     def add_or_update(
-        photo_obj, photo_obj2, confirmed=False, similarity_type=None, profile=None
+            photo_obj, photo_obj2, confirmed=False, similarity_type=None, profile=None
     ):
         image_similarity = ImageSimilarity(
             None,
@@ -2459,10 +2460,10 @@ class Profile(Model):
 
     def is_legit(self):
         if self.user.is_active and (
-            self.user.email
-            or self.user.socialaccount_set.all()
-            or self.user.is_superuser
-            or self.user.is_staff
+                self.user.email
+                or self.user.socialaccount_set.all()
+                or self.user.is_superuser
+                or self.user.is_staff
         ):
             return True
 
@@ -2470,25 +2471,32 @@ class Profile(Model):
 
     @property
     def get_display_name(self):
-        if self.display_name:
-            return self.display_name
+        # Prefer explicit display_name if set and non-blank
+        if self.display_name and self.display_name.strip():
+            return self.display_name.strip()
 
-        elif self.first_name or self.last_name:
-            return f"{self.first_name or ''} {self.last_name or ''}".strip()
+        # Fall back to first + last name if either present (trimmed)
+        if self.first_name or self.last_name:
+            full = f"{(self.first_name or '').strip()} {(self.last_name or '').strip()}".strip()
+            if full:
+                return full
 
-        elif self.google_plus_name:
-            return self.google_plus_name
+        # Legacy/social sources in order of preference, trimmed
+        if self.google_plus_name and self.google_plus_name.strip():
+            return self.google_plus_name.strip()
 
-        elif self.fb_name:
-            return self.fb_name
+        if self.fb_name and self.fb_name.strip():
+            return self.fb_name.strip()
 
-        elif self.google_plus_email:
+        if self.google_plus_email:
             try:
-                return self.google_plus_email.split("@")[0]
-            except:  # noqa
-                return _("Anonymous user")
-        else:
-            return _("Anonymous user")
+                localpart = self.google_plus_email.split("@")[0].strip()
+                if localpart:
+                    return localpart
+            except Exception:  # noqa
+                pass
+
+        return _("Anonymous user")
 
     @property
     def get_profile_url(self):
@@ -2526,7 +2534,7 @@ class Profile(Model):
             )
             oldest_rephoto = p.rephotos.order_by("-created").first()
             oldest_rephoto_is_from_this_user = (
-                oldest_rephoto.id in rp_id_created_mapping
+                    oldest_rephoto.id in rp_id_created_mapping
             )
             # First rephoto of user gets more points than subsequent ones. First Rephoto ever gets an additional 250p
             current_score = 1250 if oldest_rephoto_is_from_this_user else 1000
@@ -2537,7 +2545,7 @@ class Profile(Model):
             for rp_id in set(rp_id_created_mapping) - set(existing_points_photo_ids):
                 # Check that we have a record in the scoring table
                 if not Points.objects.filter(
-                    action=Points.REPHOTO, photo_id=rp_id
+                        action=Points.REPHOTO, photo_id=rp_id
                 ).exists():
                     points_to_create.append(
                         Points(
@@ -2552,10 +2560,10 @@ class Profile(Model):
                 current_score = 250
         Points.objects.bulk_create(points_to_create)
         self.score_rephoto = (
-            self.points.filter(action=Points.REPHOTO).aggregate(Sum("points"))[
-                "points__sum"
-            ]
-            or 0
+                self.points.filter(action=Points.REPHOTO).aggregate(Sum("points"))[
+                    "points__sum"
+                ]
+                or 0
         )
         self.save(update_fields=["score_rephoto"])
 

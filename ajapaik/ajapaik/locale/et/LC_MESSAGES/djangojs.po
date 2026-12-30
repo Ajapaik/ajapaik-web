@@ -1216,3 +1216,89 @@ msgstr "Ülepildistamine minu lähedal"
 msgid "Log in"
 msgstr "Logi sisse"
 
+msgid "Detecting location..."
+msgstr "Tuvastan asukohta..."
+
+msgid "Refreshing location..."
+msgstr "Uuendan asukohta..."
+
+msgid "Refresh location"
+msgstr "Uuenda asukohta"
+
+msgid "Showing nearest photos to your location"
+msgstr "Lähimad fotod Sinu asukohale"
+
+msgid "Could not determine location. Check GPS permissions."
+msgstr "Asukohta ei leitud. Kontrolli GPS-luba."
+
+msgid "Location updated!"
+msgstr "Asukoht uuendatud!"
+
+msgid "Showing last known area · Refining..."
+msgstr "Viimane teadaolev piirkond · Täpsustan..."
+
+msgid "Location confirmed!"
+msgstr "Asukoht kinnitatud!"
+
+msgid "Showing last known location"
+msgstr "Kuvatakse viimane teadaolev asukoht"
+
+
+
+# Rephoto uploader i18n additions
+msgid "Rephoto upload"
+msgstr "Refoto üleslaadimine"
+
+msgid "Waiting..."
+msgstr "Ootel..."
+
+msgid "No network connection (waiting for connectivity)"
+msgstr "Võrguühendus puudub (oodatakse ühendust)"
+
+msgid "Retrying..."
+msgstr "Proovitakse uuesti..."
+
+msgid "Uploading..."
+msgstr "Üleslaadimine..."
+
+msgid "Server response error"
+msgstr "Serveri vastuse viga"
+
+msgid "Server error"
+msgstr "Serveri viga"
+
+msgid "View rephoto"
+msgstr "Vaata refotot"
+
+msgid "Refresh page"
+msgstr "Värskenda lehte"
+
+msgid "Back to nearest photos"
+msgstr "Tagasi lähimate fotode juurde"
+
+msgid "Rephoto saved successfully!"
+msgstr "Refoto edukalt salvestatud!"
+
+msgid "Error saving"
+msgstr "Viga salvestamisel"
+
+msgid "Error"
+msgstr "Tõrge"
+
+msgid "Save to device"
+msgstr "Salvesta seadmesse"
+
+msgid "Remove from queue"
+msgstr "Kustuta järjekorrast"
+
+msgid "Try again"
+msgstr "Proovi uuesti"
+
+msgid "Unknown error"
+msgstr "Tundmatu viga"
+
+msgid "Upload not found"
+msgstr "Üleslaadimist ei leitud"
+
+msgid "Download failed"
+msgstr "Allalaadimine ebaõnnestus"

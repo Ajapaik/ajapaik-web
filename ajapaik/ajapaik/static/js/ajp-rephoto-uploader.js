@@ -3,6 +3,10 @@
  * Uses IndexedDB to store photo uploads locally and runs them in the background
  */
 
+// Minimal i18n helper for legacy JS environment
+// Prefer existing Django-provided gettext if available; otherwise, return the source string.
+const _t = (typeof window !== 'undefined' && typeof window.gettext === 'function') ? window.gettext : (s) => s;
+
 class AjpDb {
     dbName = 'AjpRephotoUploads';
     storeName = 'uploads';
@@ -219,7 +223,7 @@ const AjpRephotoUploader = {
             const uploads = await this.db.getUploads();
             const upload = uploads.find(u => u.id === uploadId);
             if (!upload) {
-                alert('Üleslaadimist ei leitud');
+                alert(_t('Upload not found'));
                 return;
             }
 
@@ -237,7 +241,7 @@ const AjpRephotoUploader = {
             URL.revokeObjectURL(url);
         } catch (e) {
             console.error('Failed to download upload:', e);
-            alert('Allalaadimine ebaõnnestus');
+            alert(_t('Download failed'));
         }
     },
 
@@ -255,6 +259,24 @@ const AjpRephotoUploader = {
         const yaw = data.yaw;
         const pitch = data.pitch;
         const roll = data.roll;
+        const accuracy = data.accuracy ?? null;
+        const flip = data.flip ?? null;
+
+        try {
+            const existingUploads = await this.db.getUploads();
+            const recentDuplicate = existingUploads.find(u =>
+                u.photoId === photoId &&
+                (u.status === 'pending' || u.status === 'uploading') &&
+                (Date.now() - u.createdAt < 60000)
+            );
+            if (recentDuplicate) {
+                console.log('Skipping duplicate enqueue, upload already in progress');
+                window.location.replace(redirectUrl);
+                return;
+            }
+        } catch (e) {
+            console.warn('Failed to check existing uploads before enqueueing:', e);
+        }
 
         let randomSuffix;
         if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -283,6 +305,8 @@ const AjpRephotoUploader = {
             yaw,
             pitch,
             roll,
+            accuracy,
+            flip,
             status: 'pending',
             progress: 0,
             error: null,
@@ -318,12 +342,12 @@ const AjpRephotoUploader = {
             if (activeUpload.status === 'failed') {
                 // Wait and retry automatically if failed, unless offline
                 if (!navigator.onLine) {
-                    this.updateWidgetStatus(activeUpload, 'Võrguühendus puudub (oodatakse ühendust)');
+                    this.updateWidgetStatus(activeUpload, _t('No network connection (waiting for connectivity)'));
                     this.isProcessing = false;
                     return;
                 }
 
-                this.updateWidgetStatus(activeUpload, 'Proovitakse uuesti...');
+                this.updateWidgetStatus(activeUpload, _t('Retrying...'));
                 await new Promise(resolve => setTimeout(resolve, 3000));
             }
 
@@ -338,7 +362,7 @@ const AjpRephotoUploader = {
         upload.status = 'uploading';
         this.db.updateUpload(upload);
         this.updateWidgetProgress(0);
-        this.updateWidgetStatus(upload, 'Üleslaadimine...');
+        this.updateWidgetStatus(upload, _t('Uploading...'));
 
         const xhr = new XMLHttpRequest();
         this.currentXhr = xhr;
@@ -362,6 +386,12 @@ const AjpRephotoUploader = {
         }
         if (upload.roll !== null && upload.roll !== undefined) {
             formData.append('roll', upload.roll);
+        }
+        if (upload.accuracy !== null && upload.accuracy !== undefined) {
+            formData.append('accuracy', upload.accuracy);
+        }
+        if (upload.flip !== null && upload.flip !== undefined) {
+            formData.append('flip', upload.flip ? '1' : '0');
         }
 
         xhr.open('POST', upload.uploadUrl, true);
@@ -388,16 +418,16 @@ const AjpRephotoUploader = {
                     }
                 } catch (err) {
                     console.warn('Failed to parse upload server response:', err);
-                    this.handleFailure(upload, 'Serveri vastuse viga');
+                    this.handleFailure(upload, _t('Server response error'));
                 }
             } else {
-                this.handleFailure(upload, `Serveri viga (kood ${xhr.status})`);
+                this.handleFailure(upload, _t('Server error') + ` (${xhr.status})`);
             }
         };
 
         xhr.onerror = () => {
             this.currentXhr = null;
-            this.handleFailure(upload, 'Ühenduse viga');
+            this.handleFailure(upload, _t('System error'));
         };
 
         xhr.onabort = () => {
@@ -457,15 +487,15 @@ const AjpRephotoUploader = {
       <div class='ajp-upload-header'>
         <div class='ajp-upload-title'>
           <span class='ajp-spinner-small' style='display:inline-block; width:12px; height:12px; border:2px solid #fca311; border-top-color:transparent; border-radius:50%; animation: ajp-spin 1s linear infinite;'></span>
-          <b>Refoto üleslaadimine</b>
+          <b>${_t('Rephoto upload')}</b>
         </div>
-        <div class='ajp-upload-status' id='ajp-upload-status-text'>Ootel...</div>
+        <div class='ajp-upload-status' id='ajp-upload-status-text'>${_t('Waiting...')}</div>
       </div>
       <div class='ajp-upload-progress-container'>
         <div class='ajp-upload-progress-bar' id='ajp-upload-progress-bar' style='width: ${upload.progress}%'></div>
       </div>
       <div class='ajp-upload-actions'>
-        <button class='ajp-upload-btn' onclick='AjpRephotoUploader.cancelUpload(${upload.id})'>Tühista</button>
+        <button class='ajp-upload-btn' onclick='AjpRephotoUploader.cancelUpload(${upload.id})'>${_t('Cancel')}</button>
       </div>
     `;
 
@@ -500,9 +530,9 @@ const AjpRephotoUploader = {
         const isOnPhotoPage = window.location.pathname.includes(`/photo/${upload.photoId}/`);
         let viewBtnHtml = '';
         if (upload.newPhotoId) {
-            viewBtnHtml = `<a class='ajp-upload-btn ajp-upload-btn-primary' href='/photo/${upload.newPhotoId}/' style='text-decoration:none; display:inline-flex; align-items:center; justify-content:center;'>Vaata refotot</a>`;
+            viewBtnHtml = `<a class='ajp-upload-btn ajp-upload-btn-primary' href='/photo/${upload.newPhotoId}/' style='text-decoration:none; display:inline-flex; align-items:center; justify-content:center;'>${_t('View rephoto')}</a>`;
         } else if (isOnPhotoPage) {
-            viewBtnHtml = `<button class='ajp-upload-btn ajp-upload-btn-primary' onclick='window.location.reload()'>Värskenda lehte</button>`;
+            viewBtnHtml = `<button class='ajp-upload-btn ajp-upload-btn-primary' onclick='window.location.reload()'>${_t('Refresh page')}</button>`;
         }
 
         let showReturnList = false;
@@ -514,14 +544,14 @@ const AjpRephotoUploader = {
 
         let returnBtnHtml = '';
         if (showReturnList) {
-            returnBtnHtml = `<a class='ajp-upload-btn' href='/?order1=closest&mode=rephoto' style='text-decoration:none; display:inline-flex; align-items:center; justify-content:center;'>Tagasi lähimate fotode juurde</a>`;
+            returnBtnHtml = `<a class='ajp-upload-btn' href='/?order1=closest&mode=rephoto' style='text-decoration:none; display:inline-flex; align-items:center; justify-content:center;'>${_t('Back to nearest photos')}</a>`;
         }
 
         widget.innerHTML = `
       <div class='ajp-upload-header' style='color: #4caf50;'>
         <div class='ajp-upload-title'>
           <span>✓</span>
-          <b>Refoto edukalt salvestatud!</b>
+          <b>${_t('Rephoto saved successfully!')}</b>
         </div>
       </div>
       <div class='ajp-upload-progress-container'>
@@ -530,7 +560,7 @@ const AjpRephotoUploader = {
       <div class='ajp-upload-actions'>
         ${viewBtnHtml}
         ${returnBtnHtml}
-        <button class='ajp-upload-btn' onclick='AjpRephotoUploader.hideWidget()'>Sulge</button>
+        <button class='ajp-upload-btn' onclick='AjpRephotoUploader.hideWidget()'>${_t('Close')}</button>
       </div>
     `;
 
@@ -551,20 +581,20 @@ const AjpRephotoUploader = {
       <div class='ajp-upload-header' style='color: #f44336;'>
         <div class='ajp-upload-title'>
           <span>⚠</span>
-          <b>Viga salvestamisel</b>
+          <b>${_t('Error saving')}</b>
         </div>
-        <div class='ajp-upload-status' style='color: #f44336;'>Tõrge</div>
+        <div class='ajp-upload-status' style='color: #f44336;'>${_t('Error')}</div>
       </div>
       <div id='ajp-upload-error-msg' style='font-size: 11px; color: #ccc; margin: 4px 0;'></div>
       <div class='ajp-upload-actions'>
-        <button class='ajp-upload-btn' onclick='AjpRephotoUploader.downloadUpload(${uploadIdSafe})'>Salvesta seadmesse</button>
-        <button class='ajp-upload-btn' onclick='AjpRephotoUploader.cancelUpload(${uploadIdSafe})'>Kustuta järjekorrast</button>
-        <button class='ajp-upload-btn ajp-upload-btn-primary' onclick='AjpRephotoUploader.processQueue()'>Proovi uuesti</button>
+        <button class='ajp-upload-btn' onclick='AjpRephotoUploader.downloadUpload(${uploadIdSafe})'>${_t('Save to device')}</button>
+        <button class='ajp-upload-btn' onclick='AjpRephotoUploader.cancelUpload(${uploadIdSafe})'>${_t('Remove from queue')}</button>
+        <button class='ajp-upload-btn ajp-upload-btn-primary' onclick='AjpRephotoUploader.processQueue()'>${_t('Try again')}</button>
       </div>
     `;
         const msgEl = widget.querySelector('#ajp-upload-error-msg');
         if (msgEl) {
-            msgEl.textContent = errorMessage || 'Tundmatu viga';
+            msgEl.textContent = errorMessage || _t('Unknown error');
         }
     },
 

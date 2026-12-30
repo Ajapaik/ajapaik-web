@@ -3021,3 +3021,105 @@ msgstr "Back to nearest images"
 msgid "Take a rephoto"
 msgstr "Take a rephoto"
 
+msgid "Detecting location..."
+msgstr "Detecting location..."
+
+msgid "Refresh location"
+msgstr "Refresh location"
+
+msgid "Showing nearest photos to your location"
+msgstr "Showing nearest photos to your location"
+
+msgid "Could not determine location. Check GPS permissions."
+msgstr "Could not determine location. Check GPS permissions."
+
+msgid "Location updated!"
+msgstr "Location updated!"
+
+msgid "Historic photo hidden (tap screen to show)"
+msgstr "Historic photo hidden (tap screen to show)"
+
+msgid "Show/hide:"
+msgstr "Show/hide:"
+
+msgid "tap screen"
+msgstr "tap screen"
+
+msgid "Zoom:"
+msgstr "Zoom:"
+
+msgid "pinch / scroll"
+msgstr "pinch / scroll"
+
+msgid "Capture:"
+msgstr "Capture:"
+
+msgid "button or long press"
+msgstr "button or long press"
+
+msgid "GPS location"
+msgstr "GPS location"
+
+msgid "Flip historic photo"
+msgstr "Flip historic photo"
+
+msgid "Flip"
+msgstr "Flip"
+
+msgid "Historic photo"
+msgstr "Historic photo"
+
+msgid "Historic photo (flipped)"
+msgstr "Historic photo (flipped)"
+
+msgid "Waiting for GPS location..."
+msgstr "Waiting for GPS location..."
+
+msgid "GPS data:"
+msgstr "GPS data:"
+
+msgid "Latitude"
+msgstr "Latitude"
+
+msgid "Longitude"
+msgstr "Longitude"
+
+msgid "Accuracy"
+msgstr "Accuracy"
+
+msgid "Last update"
+msgstr "Last update"
+
+msgid "Locked on capture"
+msgstr "Locked on capture"
+
+msgid "Tracking"
+msgstr "Tracking"
+
+msgid "unavailable"
+msgstr "unavailable"
+
+msgid "not received"
+msgstr "not received"
+
+msgid "not captured yet"
+msgstr "not captured yet"
+
+msgid "active (watch)"
+msgstr "active (watch)"
+
+msgid "inactive"
+msgstr "inactive"
+
+msgid "s ago"
+msgstr "s ago"
+
+msgid "GPS coordinates have not been received yet."
+msgstr "GPS coordinates have not been received yet."
+
+msgid "Check that the browser has location permission."
+msgstr "Check that the browser has location permission."
+
+msgid "Outdoors, the first fix may take a few seconds."
+msgstr "Outdoors, the first fix may take a few seconds."
+
