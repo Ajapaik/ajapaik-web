@@ -8,8 +8,14 @@ from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Whe
 from haystack.inputs import AutoQuery
 from haystack.query import SearchQuerySet
 
-from ajapaik.ajapaik.models import Album, AlbumPhoto, Photo, PhotoLike
-from ajapaik.ajapaik.types import GalleryResults, PaginationParameters, UserMini
+from ajapaik.ajapaik.models import Album, AlbumPhoto, Photo, PhotoLike, Profile
+from ajapaik.ajapaik.types import (
+    GalleryPage,
+    GalleryQuery,
+    GalleryResults,
+    PaginationParameters,
+    UserMini,
+)
 from ajapaik.ajapaik.utils import get_pagination_parameters
 from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
 
@@ -298,7 +304,8 @@ def get_filtered_data_for_gallery(
                 )
             except ValueError:
                 pass
-    elif page_size:
+    elif page_size and not page:
+        # Callers without paging (e.g. the map) pass only page_size and want the first page_size photos.
         page = 1
 
     if page:
@@ -448,4 +455,98 @@ def get_filtered_data_for_gallery(
         order1=order1,
         order2=order2,
         order3=order3,
+    )
+
+
+# Named sort keys of the v2 gallery, mapped to the legacy (order1, order2) pair.
+# "Time" sorts list the latest activity first; ``reverse`` lists the first activity first instead.
+# Count sorts list the highest count first; ``reverse`` lists the lowest first.
+GALLERY_SORTS: dict[str, tuple[str, str]] = {
+    "added": ("time", "added"),
+    "rephotographed": ("time", "rephotos"),
+    "commented": ("time", "comments"),
+    "geotagged": ("time", "geotags"),
+    "liked": ("time", "likes"),
+    "viewed": ("time", "views"),
+    "dated": ("time", "datings"),
+    "transcribed": ("time", "transcriptions"),
+    "annotated": ("time", "annotations"),
+    "video_timestamp": ("time", "stills"),
+    "rephoto_count": ("amount", "rephotos"),
+    "comment_count": ("amount", "comments"),
+    "geotag_count": ("amount", "geotags"),
+    "like_count": ("amount", "likes"),
+    "view_count": ("amount", "views"),
+    "dating_count": ("amount", "datings"),
+    "transcription_count": ("amount", "transcriptions"),
+    "annotation_count": ("amount", "annotations"),
+    "similar_photo_count": ("amount", "similar_photos"),
+    # Nearest to lat/lon first; without lat/lon, most recently geotagged first.
+    "distance": ("closest", "added"),
+}
+GALLERY_SCENES = ("interior", "exterior")
+GALLERY_VIEWPOINT_ELEVATIONS = ("ground", "raised", "aerial")
+GALLERY_ORIENTATIONS = ("portrait", "square", "landscape", "panoramic")
+GALLERY_MAX_PAGE_SIZE = 200
+
+
+def _legacy_gallery_form_data(query: GalleryQuery) -> dict:
+    order1, order2 = GALLERY_SORTS[query.sort]
+    return {
+        "q": query.q,
+        "album": query.album,
+        "photo": None,
+        "page": query.page,
+        "lat": query.lat,
+        "lon": query.lon,
+        "myLikes": query.liked_only,
+        "rephotosBy": query.rephotos_by,
+        "order1": order1,
+        "order2": order2,
+        "order3": "reverse" if query.reverse else "",
+        "people": query.has_people,
+        "backsides": query.backsides_only,
+        "interiors": query.scene == "interior",
+        "exteriors": query.scene == "exterior",
+        "ground_viewpoint_elevation": query.viewpoint_elevation == "ground",
+        "raised_viewpoint_elevation": query.viewpoint_elevation == "raised",
+        "aerial_viewpoint_elevation": query.viewpoint_elevation == "aerial",
+        "no_geotags": query.not_geotagged,
+        "high_quality": query.high_quality,
+        "portrait": query.orientation == "portrait",
+        "square": query.orientation == "square",
+        "landscape": query.orientation == "landscape",
+        "panoramic": query.orientation == "panoramic",
+        "date_from": query.date_from,
+        "date_to": query.date_to,
+    }
+
+
+def get_gallery_page(profile: Profile | None, query: GalleryQuery) -> GalleryPage:
+    """One page of the gallery, filtered and sorted exactly like the legacy gallery.
+
+    ``profile`` is the registered viewer, or None for anonymous visitors.
+    """
+    if query.liked_only and profile is None:
+        raise ValueError("liked_only requires a profile")
+    results = get_filtered_data_for_gallery(
+        profile, _legacy_gallery_form_data(query), page_size=query.page_size
+    )
+    photos = list(results.photos or [])
+    liked_photo_ids = None
+    if profile is not None:
+        liked_photo_ids = set(
+            PhotoLike.objects.filter(
+                profile=profile, photo_id__in=[photo.id for photo in photos]
+            ).values_list("photo_id", flat=True)
+        )
+    return GalleryPage(
+        photos=photos,
+        liked_photo_ids=liked_photo_ids,
+        page=max(results.page or 1, 1),
+        page_size=query.page_size or settings.FRONTPAGE_DEFAULT_PAGE_SIZE,
+        max_page=results.max_page or 0,
+        total=results.total or 0,
+        album=results.album,
+        rephotos_by=results.rephoto_album_author,
     )

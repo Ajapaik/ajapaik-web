@@ -1,15 +1,19 @@
 import datetime
 from typing import Any
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth.models import User
+from django.contrib.gis.geos import Point
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from rest_framework.test import APIClient
 
+from ajapaik.ajapaik.gallery_service import _legacy_gallery_form_data, get_filtered_data_for_gallery
 from ajapaik.ajapaik.models import Album, AlbumPhoto, GeoTag, Licence, Photo, PhotoLike, Source
+from ajapaik.ajapaik.types import GalleryQuery
 from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
 
 
@@ -171,3 +175,109 @@ def test_v2_photo_rephotos_are_paginated_oldest_first() -> None:
     assert data["results"][1]["author"] is None
     assert [rephoto["id"] for rephoto in page["results"]] == [second.id]
     assert APIClient().get(f"/api/v2/photos/{first.id}/rephotos/").status_code == 404
+
+
+GALLERY_URL = "/api/v2/photos/"
+
+
+def _ids(response: Any) -> list[int]:
+    return [photo["id"] for photo in response.json()["results"]]
+
+
+@pytest.mark.django_db
+def test_v2_gallery_lists_original_photos_newest_first_with_pages(settings: Any) -> None:
+    settings.FRONTPAGE_DEFAULT_PAGE_SIZE = 2
+    oldest, middle, newest = (_make_photo(description=f"Photo {n}") for n in range(3))
+    _make_photo(rephoto_of=oldest)
+
+    first_page = APIClient().get(GALLERY_URL)
+    second_page = APIClient().get(GALLERY_URL, {"page": 2})
+    reversed_page = APIClient().get(GALLERY_URL, {"reverse": "true"})
+
+    assert first_page.status_code == 200
+    assert _ids(first_page) == [newest.id, middle.id]
+    assert first_page.json()["pagination"] == {"page": 1, "page_size": 2, "max_page": 2, "total": 3}
+    assert first_page.json()["album"] is None
+    assert _ids(second_page) == [oldest.id]
+    assert _ids(reversed_page) == [oldest.id, middle.id]
+    custom_size = APIClient().get(GALLERY_URL, {"page": 2, "page_size": 1})
+    assert _ids(custom_size) == [middle.id]
+    assert custom_size.json()["pagination"] == {"page": 2, "page_size": 1, "max_page": 3, "total": 3}
+    assert APIClient().get(GALLERY_URL, {"page_size": 201}).status_code == 400
+    card = first_page.json()["results"][0]
+    assert card["canonical_url"] == newest.absolute_url
+    assert card["work"]["display_text"] == "Photo 2"
+    assert card["media"]["iiif_service_url"] == f"/iiif/3/{newest.id}"
+    assert card["viewer"] is None
+
+
+@pytest.mark.django_db
+def test_v2_gallery_filters_and_sorts_with_named_parameters() -> None:
+    album = _make_album("Tartu", Album.CURATED)
+    subalbum = _make_album("Tartu streets", Album.CURATED, subalbum_of=album)
+    interior = _make_photo(description="Hall", scene=Photo.INTERIOR, comment_count=1, aspect_ratio=0.7)
+    exterior = _make_photo(description="Street", scene=Photo.EXTERIOR, comment_count=5, aspect_ratio=1.5)
+    elsewhere = _make_photo(description="Elsewhere", comment_count=9)
+    AlbumPhoto.objects.create(album=album, photo=interior)
+    AlbumPhoto.objects.create(album=subalbum, photo=exterior)
+
+    in_album = APIClient().get(GALLERY_URL, {"album": album.id, "sort": "comment_count"})
+    least_commented = APIClient().get(GALLERY_URL, {"sort": "comment_count", "reverse": "true"})
+
+    assert _ids(in_album) == [exterior.id, interior.id]
+    assert in_album.json()["album"] == {"id": album.id, "name": "Tartu"}
+    assert _ids(least_commented) == [interior.id, exterior.id, elsewhere.id]
+    assert _ids(APIClient().get(GALLERY_URL, {"scene": "interior"})) == [interior.id]
+    assert _ids(APIClient().get(GALLERY_URL, {"orientation": "landscape"})) == [exterior.id]
+    invalid = APIClient().get(GALLERY_URL, {"sort": "order1", "scene": "attic", "album": 0})
+    assert invalid.status_code == 400
+    assert set(invalid.json()) == {"sort", "scene", "album"}
+
+
+@pytest.mark.django_db
+def test_v2_gallery_sorts_by_distance_from_given_location() -> None:
+    far = _make_photo(description="Tallinn", lat=59.437, lon=24.745, geography=Point(24.745, 59.437, srid=4326))
+    near = _make_photo(description="Tartu", lat=58.38, lon=26.72, geography=Point(26.72, 58.38, srid=4326))
+    _make_photo(description="Not geotagged")
+
+    response = APIClient().get(GALLERY_URL, {"sort": "distance", "lat": 58.37, "lon": 26.71})
+
+    assert _ids(response) == [near.id, far.id]
+
+
+@pytest.mark.django_db
+def test_v2_gallery_search_uses_the_search_index() -> None:
+    match = _make_photo(description="Town hall")
+    _make_photo(description="Other")
+
+    with patch("ajapaik.ajapaik.gallery_service.SearchQuerySet") as search:
+        search.return_value.models.return_value.filter.return_value.values_list.return_value = [match.id]
+        response = APIClient().get(GALLERY_URL, {"q": "town"})
+
+    assert _ids(response) == [match.id]
+
+
+@pytest.mark.django_db
+def test_v2_gallery_liked_only_needs_login_and_marks_liked_photos() -> None:
+    viewer = _make_user("v2_gallery_viewer")
+    liked = _make_photo(description="Liked")
+    other = _make_photo(description="Other")
+    PhotoLike.objects.create(photo=liked, profile=viewer.profile, level=1)
+    client = _client_for(viewer)
+
+    assert APIClient().get(GALLERY_URL, {"liked_only": "true"}).status_code == 401
+    assert _ids(client.get(GALLERY_URL, {"liked_only": "true"})) == [liked.id]
+    viewer_states = {photo["id"]: photo["viewer"] for photo in client.get(GALLERY_URL).json()["results"]}
+    assert viewer_states == {other.id: {"liked": False}, liked.id: {"liked": True}}
+
+
+@pytest.mark.django_db
+def test_gallery_page_size_without_page_still_returns_first_photos_for_the_map() -> None:
+    _make_photo(description="Old")
+    newest = _make_photo(description="New")
+    map_form_data = _legacy_gallery_form_data(GalleryQuery())
+    del map_form_data["page"]
+
+    results = get_filtered_data_for_gallery(None, map_form_data, page_size=1)
+
+    assert [photo.id for photo in results.photos] == [newest.id]

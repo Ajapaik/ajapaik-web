@@ -22,7 +22,7 @@ from ajapaik.ajapaik.api_v2.curator.views import (
     SelectableAlbumListView,
 )
 from ajapaik.ajapaik.api_v2.datings.views import DatingConfirmationView, PhotoDatingListView
-from ajapaik.ajapaik.api_v2.photos.views import PhotoDetailView, PhotoRephotoListView
+from ajapaik.ajapaik.api_v2.photos.views import GalleryView, PhotoDetailView, PhotoRephotoListView
 
 app_name = "api_v2"
 
@@ -61,6 +61,7 @@ urlpatterns = [
     path("curator/search/", CuratorSearchView.as_view(), name="curator_search"),
     path("curator/uploads/", CuratorUploadView.as_view(), name="curator_uploads"),
     path("csv-imports/", CsvImportView.as_view(), name="csv_import"),
+    path("photos/", GalleryView.as_view(), name="gallery"),
     path("photos/<int:photo_id>/", PhotoDetailView.as_view(), name="photo_detail"),
     path(
         "photos/<int:photo_id>/rephotos/",

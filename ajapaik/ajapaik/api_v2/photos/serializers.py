@@ -2,9 +2,17 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from ajapaik.ajapaik.gallery_service import (
+    GALLERY_MAX_PAGE_SIZE,
+    GALLERY_ORIENTATIONS,
+    GALLERY_SCENES,
+    GALLERY_SORTS,
+    GALLERY_VIEWPOINT_ELEVATIONS,
+)
 from ajapaik.ajapaik.iiif_utils import build_iiif_service_path, photo_transform_version
 from ajapaik.ajapaik.models import Album, Licence, Photo, Profile, Source
 from ajapaik.ajapaik.photo_service import PhotoDetail
+from ajapaik.ajapaik.types import GalleryPage, GalleryQuery
 
 SCENES = {Photo.INTERIOR: "interior", Photo.EXTERIOR: "exterior"}
 VIEWPOINT_ELEVATIONS = {
@@ -256,3 +264,101 @@ class RephotoSerializer(serializers.ModelSerializer):
             "media",
             "camera",
         ]
+
+
+class GalleryQuerySerializer(serializers.Serializer):
+    """Query parameters of the gallery; all optional."""
+
+    q = serializers.CharField(max_length=255, required=False, default="")
+    album = serializers.PrimaryKeyRelatedField(queryset=Album.objects.all(), required=False, default=None)
+    rephotos_by = serializers.PrimaryKeyRelatedField(
+        queryset=Profile.objects.all(), required=False, default=None, help_text="User id."
+    )
+    liked_only = serializers.BooleanField(required=False, default=False)
+    sort = serializers.ChoiceField(choices=list(GALLERY_SORTS), required=False, default="added")
+    reverse = serializers.BooleanField(required=False, default=False)
+    lat = serializers.FloatField(min_value=-85.05115, max_value=85, required=False, default=None)
+    lon = serializers.FloatField(min_value=-180, max_value=180, required=False, default=None)
+    scene = serializers.ChoiceField(choices=GALLERY_SCENES, required=False, default=None)
+    viewpoint_elevation = serializers.ChoiceField(
+        choices=GALLERY_VIEWPOINT_ELEVATIONS, required=False, default=None
+    )
+    orientation = serializers.ChoiceField(choices=GALLERY_ORIENTATIONS, required=False, default=None)
+    has_people = serializers.BooleanField(required=False, default=False)
+    backsides_only = serializers.BooleanField(required=False, default=False)
+    not_geotagged = serializers.BooleanField(required=False, default=False)
+    high_quality = serializers.BooleanField(required=False, default=False)
+    date_from = serializers.DateField(required=False, default=None)
+    date_to = serializers.DateField(required=False, default=None)
+    page = serializers.IntegerField(min_value=1, required=False, default=1)
+    page_size = serializers.IntegerField(
+        min_value=1, max_value=GALLERY_MAX_PAGE_SIZE, required=False, default=None
+    )
+
+    def to_query(self) -> GalleryQuery:
+        return GalleryQuery(**self.validated_data)
+
+
+class GalleryPhotoWorkSerializer(serializers.Serializer):
+    display_text = serializers.CharField(source="get_display_text", allow_null=True, read_only=True)
+    author = AuthorSerializer(source="*", read_only=True)
+    dating = DatingSerializer(source="*", read_only=True)
+    location = LocationSerializer(source="*", read_only=True)
+
+
+class GalleryPhotoViewerSerializer(serializers.Serializer):
+    liked = serializers.BooleanField(read_only=True)
+
+
+class GalleryPhotoSerializer(serializers.ModelSerializer):
+    """A photo card in the gallery. ``viewer`` is null for anonymous visitors."""
+
+    canonical_url = serializers.CharField(source="absolute_url", read_only=True)
+    work = GalleryPhotoWorkSerializer(source="*", read_only=True)
+    media = MediaSerializer(source="*", read_only=True)
+    stats = PhotoStatsSerializer(source="*", read_only=True)
+    viewer = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Photo
+        fields = ["id", "canonical_url", "work", "media", "stats", "viewer"]
+
+    @extend_schema_field(GalleryPhotoViewerSerializer(allow_null=True))
+    def get_viewer(self, photo: Photo) -> dict[str, bool] | None:
+        liked_photo_ids = self.context.get("liked_photo_ids")
+        if liked_photo_ids is None:
+            return None
+        return {"liked": photo.id in liked_photo_ids}
+
+
+class GalleryPaginationSerializer(serializers.Serializer):
+    page = serializers.IntegerField(read_only=True)
+    page_size = serializers.IntegerField(read_only=True)
+    max_page = serializers.IntegerField(read_only=True)
+    total = serializers.IntegerField(read_only=True)
+
+
+class AlbumLinkSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Album
+        fields = ["id", "name"]
+
+
+class RephotographerSerializer(serializers.Serializer):
+    id = serializers.IntegerField(read_only=True)
+    display_name = serializers.CharField(source="name", read_only=True)
+
+
+class GalleryPageSerializer(serializers.Serializer):
+    """Serializes ``ajapaik.types.GalleryPage``; ``album`` and ``rephotos_by`` echo the active filters."""
+
+    results = serializers.SerializerMethodField()
+    pagination = GalleryPaginationSerializer(source="*", read_only=True)
+    album = AlbumLinkSerializer(allow_null=True, read_only=True)
+    rephotos_by = RephotographerSerializer(allow_null=True, read_only=True)
+
+    @extend_schema_field(GalleryPhotoSerializer(many=True))
+    def get_results(self, page: GalleryPage) -> list[dict[str, object]]:
+        return GalleryPhotoSerializer(
+            page.photos, many=True, context={"liked_photo_ids": page.liked_photo_ids}
+        ).data
