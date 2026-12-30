@@ -27,7 +27,7 @@ djangorestframework-stubs==1.4.0
 djangorestframework==3.14.0
 drf-spectacular==0.28.0
 feedparser==6.0.8
-flake8==3.9.2
+flake8==7.1.1
 flickrapi==2.4.0
 geopy==2.2.0
 google-auth==2.0.0
