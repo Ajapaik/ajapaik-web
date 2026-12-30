@@ -2887,4 +2887,61 @@ msgstr "Kontrolli, et brauseril on asukohale ligipääsu luba antud."
 msgid "Outdoors, the first fix may take a few seconds."
 msgstr "Vabas õhus olles võib esmane fix võtta mõne sekundi."
 
+msgid "Invalid parent album."
+msgstr "Vigane ülemalbum."
 
+msgid "The archive contains unsafe file paths, nothing was imported:"
+msgstr "Arhiiv sisaldab ohtlikke failiteid, midagi ei imporditud:"
+
+msgid "The CSV file must be UTF-8 encoded."
+msgstr "CSV-fail peab olema UTF-8 kodeeringus."
+
+#, python-format
+msgid "The CSV file is missing required columns: %(columns)s"
+msgstr "CSV-failist puuduvad kohustuslikud veerud: %(columns)s"
+
+msgid "The archive must be a ZIP file."
+msgstr "Arhiiv peab olema ZIP-fail."
+
+
+
+#, python-format
+msgid "Image URL is not allowed: %(url)s"
+msgstr "Pildi URL ei ole lubatud: %(url)s"
+
+#, python-format
+msgid "The image could not be downloaded from the source archive: %(url)s"
+msgstr "Pilti ei õnnestunud lähteallikast alla laadida: %(url)s"
+
+msgid "You cannot add photos to some of the selected albums."
+msgstr "Mõnda valitud albumisse ei saa sa fotosid lisada."
+
+msgid "Invalid import album."
+msgstr "Vigane impordialbum."
+
+msgid "Not found."
+msgstr "Ei leitud."
+
+msgid "Internal server error."
+msgstr "Serveri sisemine viga."
+
+msgid "This conflicts with existing data."
+msgstr "See on vastuolus olemasolevate andmetega."
+
+msgid "Invalid accuracy."
+msgstr "Vigane täpsus."
+
+msgid "Enter a start or end date."
+msgstr "Sisesta algus- või lõpukuupäev."
+
+msgid "You have already added this dating."
+msgstr "Oled selle dateeringu juba lisanud."
+
+msgid "You cannot confirm your own dating."
+msgstr "Oma dateeringut ei saa kinnitada."
+
+msgid "You have already confirmed this dating."
+msgstr "Oled selle dateeringu juba kinnitanud."
+
+msgid "Please verify your e-mail address. We have sent you a verification link."
+msgstr "Palun kinnita oma e-posti aadress. Saatsime sulle kinnituslingi."
