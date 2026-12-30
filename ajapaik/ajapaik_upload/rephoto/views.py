@@ -20,6 +20,36 @@ from ajapaik.ajapaik.models import GeoTag, Licence, Photo, PhotoFlipSuggestion, 
 from ajapaik.ajapaik.photo_utils import _extract_and_save_data_from_exif
 
 
+def _is_authenticated_rephoto_uploader(request: HttpRequest) -> bool:
+    django_user = request.get_user()
+    social_account = (
+        SocialAccount.objects.filter(user=request.user).first()
+        if request.user.is_authenticated
+        else None
+    )
+    return bool(
+        social_account
+        or django_user.email
+        or django_user.is_superuser
+        or django_user.is_staff
+    )
+
+
+def _wait_for_rephoto_upload_lock(
+    client_upload_id: str, lock_key: str
+) -> int | None:
+    if not cache.get(lock_key):
+        return None
+    for _ in range(30):
+        time.sleep(0.5)
+        cached_id = cache.get(f"rephoto_upload_{client_upload_id}")
+        if cached_id:
+            return cached_id
+        if not cache.get(lock_key):
+            break
+    return None
+
+
 @atomic
 @csrf_exempt
 def rephoto_upload(request: HttpRequest, photo_id: int) -> JsonResponse:
@@ -28,35 +58,20 @@ def rephoto_upload(request: HttpRequest, photo_id: int) -> JsonResponse:
 
     photo = get_object_or_404(Photo, pk=photo_id)
     profile = request.get_user().profile
-    django_user = request.get_user()
-    social_account = (
-        SocialAccount.objects.filter(user=request.user).first()
-        if request.user.is_authenticated
-        else None
-    )
-    if (
-        not social_account
-        and not django_user.email
-        and not (django_user.is_superuser or django_user.is_staff)
-    ):
+    if not _is_authenticated_rephoto_uploader(request):
         return JsonResponse({"error": _("Non-authenticated user")})
 
     client_upload_id = request.POST.get("client_upload_id")
     lock_key = f"rephoto_lock_{client_upload_id}" if client_upload_id else None
 
-    if client_upload_id:
+    if client_upload_id and lock_key:
         cached_id = cache.get(f"rephoto_upload_{client_upload_id}")
         if cached_id:
             return JsonResponse({"new_id": cached_id})
 
-        if cache.get(lock_key):
-            for _attempt in range(30):
-                time.sleep(0.5)
-                cached_id = cache.get(f"rephoto_upload_{client_upload_id}")
-                if cached_id:
-                    return JsonResponse({"new_id": cached_id})
-                if not cache.get(lock_key):
-                    break
+        locked_id = _wait_for_rephoto_upload_lock(client_upload_id, lock_key)
+        if locked_id:
+            return JsonResponse({"new_id": locked_id})
         cache.set(lock_key, True, 60)
 
     try:
