@@ -78,6 +78,7 @@ from pandas import DataFrame, Series
 from sklearn.cluster import DBSCAN
 from sorl.thumbnail import delete, get_thumbnail
 
+from ajapaik.ajapaik.iiif_utils import calculate_contained_size
 from ajapaik.ajapaik.phash import phash
 from ajapaik.ajapaik_comments.utils import convert_raw_urls_to_markdown
 from ajapaik.utils import angle_diff, average_angle
@@ -863,7 +864,11 @@ class Photo(Model):
         if photo is None:
             return {}
         # TODO: proper JSON serialization
-        image = get_thumbnail(photo.image, "1024x1024", upscale=False)
+        if getattr(settings, "IIIF_THUMBNAILS_ENABLED", False):
+            big_size = list(calculate_contained_size(photo.width, photo.height, 1024))
+        else:
+            image = get_thumbnail(photo.image, "1024x1024", upscale=False)
+            big_size = [image.width, image.height]
         source_str = ""
         if photo.source:
             source_str = photo.source.description
@@ -879,7 +884,7 @@ class Photo(Model):
             "azimuth": photo.azimuth,
             "big": {
                 "url": reverse("image_thumb", args=(photo.pk, 800)),
-                "size": [image.width, image.height],
+                "size": big_size,
             },
             "flip": photo.flip,
             "large": _make_fullscreen(photo),
@@ -1016,6 +1021,8 @@ class Photo(Model):
         return reverse("photo", args=(self.pk,))
 
     def _generate_thumbnail_and_apply_action(self, size, action, parameter=None):
+        if getattr(settings, "IIIF_THUMBNAILS_ENABLED", False):
+            return
         thumb_path = f"{settings.MEDIA_ROOT}/{get_thumbnail(self.image, f'{size}x{size}', upscale=False).name}"
         img_thumb = Image.open(thumb_path)
 
@@ -1026,6 +1033,14 @@ class Photo(Model):
 
         img_thumb.save(thumb_path)
         img_thumb.close()
+
+    def _delete_legacy_thumbnails(self):
+        if getattr(settings, "IIIF_THUMBNAILS_ENABLED", False):
+            return
+        if self.image_unscaled != "":
+            delete(self.image_unscaled, delete_file=False)
+        if self.image_no_watermark != "":
+            delete(self.image_no_watermark, delete_file=False)
 
     def do_flip(self):
         photo_path = f"{settings.MEDIA_ROOT}/{self.image!s}"
@@ -1042,11 +1057,7 @@ class Photo(Model):
             1024, "transpose", Image.FLIP_LEFT_RIGHT
         )
 
-        if self.image_unscaled != "":
-            delete(self.image_unscaled, delete_file=False)
-
-        if self.image_no_watermark != "":
-            delete(self.image_no_watermark, delete_file=False)
+        self._delete_legacy_thumbnails()
 
         face_recognition_rectangles = apps.get_model(
             "ajapaik_face_recognition.FaceRecognitionRectangle"
@@ -1088,10 +1099,7 @@ class Photo(Model):
         self._generate_thumbnail_and_apply_action(400, ImageOps.invert)
         self._generate_thumbnail_and_apply_action(1024, ImageOps.invert)
 
-        if self.image_unscaled != "":
-            delete(self.image_unscaled, delete_file=False)
-        if self.image_no_watermark != "":
-            delete(self.image_no_watermark, delete_file=False)
+        self._delete_legacy_thumbnails()
 
         self.light_save()
 
@@ -1110,10 +1118,7 @@ class Photo(Model):
         self._generate_thumbnail_and_apply_action(400, "rotate", rotation_degrees)
         self._generate_thumbnail_and_apply_action(1024, "rotate", rotation_degrees)
 
-        if self.image_unscaled != "":
-            delete(self.image_unscaled, delete_file=False)
-        if self.image_no_watermark != "":
-            delete(self.image_no_watermark, delete_file=False)
+        self._delete_legacy_thumbnails()
 
         if rotation_degrees % 360 == 90 or rotation_degrees % 360 == 270:
             original_height = self.height
