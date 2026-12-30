@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 from allauth.account import app_settings as account_settings
 from allauth.account.adapter import get_adapter
@@ -14,7 +14,7 @@ from django.http import HttpRequest
 from django.utils.translation import get_language
 
 from ajapaik.ajapaik.decorators import _is_registered_user
-from ajapaik.ajapaik.models import Profile
+from ajapaik.ajapaik.models import Profile, ProfileDisplayNameChange
 
 
 @dataclass(frozen=True)
@@ -42,6 +42,16 @@ class NewAccount:
     last_name: str
     password: str
     captcha: str = ""
+
+
+@dataclass(frozen=True)
+class ProfileSettingsChanges:
+    """Settings to change; ``None`` leaves a setting unchanged."""
+
+    display_name: str | None = None
+    preferred_language: str | None = None
+    newsletter_consent: bool | None = None
+    wikimedia_commons_rephoto_upload_consent: bool | None = None
 
 
 class AccountFormInvalid(Exception):
@@ -122,3 +132,17 @@ def request_password_reset(request: HttpRequest, email: str) -> None:
     form = ResetPasswordForm(data={"email": email})
     if form.is_valid():
         form.save(request)
+
+
+def update_profile_settings(profile: Profile, changes: ProfileSettingsChanges) -> Profile:
+    """Apply ``changes`` to ``profile``. Display name changes are also recorded in their history."""
+    changed_fields = [field.name for field in fields(changes) if getattr(changes, field.name) is not None]
+    if not changed_fields:
+        return profile
+    with transaction.atomic():
+        for field_name in changed_fields:
+            setattr(profile, field_name, getattr(changes, field_name))
+        profile.save(update_fields=[*changed_fields, "modified"])
+        if changes.display_name is not None:
+            ProfileDisplayNameChange.objects.create(profile=profile, display_name=changes.display_name)
+    return profile

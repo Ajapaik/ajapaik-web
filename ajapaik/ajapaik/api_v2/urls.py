@@ -6,6 +6,7 @@ from ajapaik.ajapaik.api_v2.auth.views import (
     LoginView,
     LogoutView,
     MeView,
+    MySettingsView,
     PasswordResetView,
     RegistrationView,
 )
@@ -21,6 +22,7 @@ from ajapaik.ajapaik.api_v2.curator.views import (
     SelectableAlbumListView,
 )
 from ajapaik.ajapaik.api_v2.datings.views import DatingConfirmationView, PhotoDatingListView
+from ajapaik.ajapaik.api_v2.photos.views import PhotoDetailView, PhotoRephotoListView
 
 app_name = "api_v2"
 
@@ -34,6 +36,7 @@ urlpatterns = [
         name="schema",
     ),
     path("me/", MeView.as_view(), name="me"),
+    path("me/settings/", MySettingsView.as_view(), name="my_settings"),
     path("auth/login/", LoginView.as_view(), name="auth_login"),
     path("auth/logout/", LogoutView.as_view(), name="auth_logout"),
     path("auth/registrations/", RegistrationView.as_view(), name="auth_registrations"),
@@ -58,6 +61,12 @@ urlpatterns = [
     path("curator/search/", CuratorSearchView.as_view(), name="curator_search"),
     path("curator/uploads/", CuratorUploadView.as_view(), name="curator_uploads"),
     path("csv-imports/", CsvImportView.as_view(), name="csv_import"),
+    path("photos/<int:photo_id>/", PhotoDetailView.as_view(), name="photo_detail"),
+    path(
+        "photos/<int:photo_id>/rephotos/",
+        PhotoRephotoListView.as_view(),
+        name="photo_rephotos",
+    ),
     path(
         "photos/<int:photo_id>/datings/",
         PhotoDatingListView.as_view(),

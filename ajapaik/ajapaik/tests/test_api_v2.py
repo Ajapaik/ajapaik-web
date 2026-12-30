@@ -275,6 +275,11 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
     paths = yaml.safe_load(schema_file.read_text(encoding="utf-8"))["paths"]
     assert set(paths) == {
         "/api/v2/me/",
+        "/api/v2/me/settings/",
+        "/api/v2/auth/login/",
+        "/api/v2/auth/logout/",
+        "/api/v2/auth/registrations/",
+        "/api/v2/auth/password-resets/",
         "/api/v2/curator/my-albums/",
         "/api/v2/curator/my-albums/{album_id}/",
         "/api/v2/curator/my-imports/",
@@ -283,6 +288,8 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
         "/api/v2/curator/search/",
         "/api/v2/curator/uploads/",
         "/api/v2/csv-imports/",
+        "/api/v2/photos/{photo_id}/",
+        "/api/v2/photos/{photo_id}/rephotos/",
         "/api/v2/photos/{photo_id}/datings/",
         "/api/v2/datings/{dating_id}/confirmations/",
     }

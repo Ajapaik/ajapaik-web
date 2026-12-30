@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 from ajapaik.ajapaik.api_v2.auth.serializers import (
     LoginSerializer,
     PasswordResetSerializer,
+    ProfileSettingsSerializer,
     RegistrationResultSerializer,
     RegistrationSerializer,
     SessionSerializer,
@@ -32,6 +33,7 @@ from ajapaik.ajapaik_profile.services import (
     log_out,
     request_password_reset,
     sign_up,
+    update_profile_settings,
 )
 
 
@@ -57,6 +59,18 @@ class MeView(V2APIMixin, APIView):
 
     @extend_schema(responses=SessionSerializer)
     def get(self, request: Request) -> Response:
+        return Response(SessionSerializer(get_current_session(request.user)).data)
+
+
+@method_decorator(never_cache, name="dispatch")
+class MySettingsView(V2APIMixin, APIView):
+    """Change the current user's settings. Returns the updated session, like ``/me/``."""
+
+    @extend_schema(request=ProfileSettingsSerializer, responses=SessionSerializer)
+    def patch(self, request: Request) -> Response:
+        serializer = ProfileSettingsSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        update_profile_settings(request.user.profile, serializer.validated_data)
         return Response(SessionSerializer(get_current_session(request.user)).data)
 
 
