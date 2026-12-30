@@ -3177,3 +3177,6 @@ msgstr "You cannot confirm your own dating."
 
 msgid "You have already confirmed this dating."
 msgstr "You have already confirmed this dating."
+
+msgid "Please verify your e-mail address. We have sent you a verification link."
+msgstr "Please verify your e-mail address. We have sent you a verification link."

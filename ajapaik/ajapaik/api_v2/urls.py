@@ -2,7 +2,13 @@ from django.urls import path, re_path
 from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import IsAdminUser
 
-from ajapaik.ajapaik.api_v2.auth.views import MeView
+from ajapaik.ajapaik.api_v2.auth.views import (
+    LoginView,
+    LogoutView,
+    MeView,
+    PasswordResetView,
+    RegistrationView,
+)
 from ajapaik.ajapaik.api_v2.base import V2SessionAuthentication, v2_not_found
 from ajapaik.ajapaik.api_v2.csv_import.views import CsvImportView
 from ajapaik.ajapaik.api_v2.curator.views import (
@@ -28,6 +34,10 @@ urlpatterns = [
         name="schema",
     ),
     path("me/", MeView.as_view(), name="me"),
+    path("auth/login/", LoginView.as_view(), name="auth_login"),
+    path("auth/logout/", LogoutView.as_view(), name="auth_logout"),
+    path("auth/registrations/", RegistrationView.as_view(), name="auth_registrations"),
+    path("auth/password-resets/", PasswordResetView.as_view(), name="auth_password_resets"),
     path("curator/my-albums/", MyAlbumListView.as_view(), name="curator_my_albums"),
     path(
         "curator/my-albums/<int:album_id>/",

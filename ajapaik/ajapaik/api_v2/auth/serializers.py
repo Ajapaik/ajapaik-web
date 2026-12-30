@@ -1,7 +1,9 @@
 from rest_framework import serializers
+from rest_framework_dataclasses.serializers import DataclassSerializer
 
 from ajapaik.ajapaik.api_v2.permissions import CSV_UPLOADERS_GROUP, is_in_group
 from ajapaik.ajapaik.models import Profile
+from ajapaik.ajapaik_profile.services import Credentials, NewAccount
 
 
 class CurrentUserPermissionsSerializer(serializers.Serializer):
@@ -42,3 +44,30 @@ class SessionSerializer(serializers.Serializer):
     is_authenticated = serializers.BooleanField(read_only=True)
     language = serializers.CharField(read_only=True)
     user = CurrentUserSerializer(source="profile", read_only=True, allow_null=True)
+
+
+class LoginSerializer(DataclassSerializer):
+    class Meta:
+        dataclass = Credentials
+        extra_kwargs = {"email": {"max_length": 254}, "password": {"trim_whitespace": False}}
+
+
+class RegistrationSerializer(DataclassSerializer):
+    class Meta:
+        dataclass = NewAccount
+        extra_kwargs = {
+            "email": {"max_length": 254},
+            "first_name": {"max_length": 30},
+            "last_name": {"max_length": 30},
+            "password": {"trim_whitespace": False},
+            "captcha": {"required": False, "allow_blank": True},
+        }
+
+
+class RegistrationResultSerializer(serializers.Serializer):
+    email_verification_required = serializers.BooleanField(read_only=True)
+    session = SessionSerializer(read_only=True)
+
+
+class PasswordResetSerializer(serializers.Serializer):
+    email = serializers.EmailField(max_length=254)

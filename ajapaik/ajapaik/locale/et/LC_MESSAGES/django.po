@@ -2942,3 +2942,6 @@ msgstr "Oma dateeringut ei saa kinnitada."
 
 msgid "You have already confirmed this dating."
 msgstr "Oled selle dateeringu juba kinnitanud."
+
+msgid "Please verify your e-mail address. We have sent you a verification link."
+msgstr "Palun kinnita oma e-posti aadress. Saatsime sulle kinnituslingi."
