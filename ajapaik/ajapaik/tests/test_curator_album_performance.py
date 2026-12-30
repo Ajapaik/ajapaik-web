@@ -65,7 +65,7 @@ def test_curator_update_my_album_persists_translated_name_without_recalculating(
     with (
         override("en"),
         patch.object(Album, "set_calculated_fields") as mock_recalc,
-        patch("ajapaik.ajapaik_curator.views._update_album_search_index") as mock_idx,
+        patch("ajapaik.ajapaik_curator.services.update_album_search_index") as mock_idx,
     ):
         req = _attach_user(
             rf.post(
@@ -115,7 +115,7 @@ def test_curator_update_my_album_syncs_parent_counts_when_parent_changes() -> No
     assert new_parent.photo_count_with_subalbums == 0
 
     rf = RequestFactory()
-    with patch("ajapaik.ajapaik_curator.views._update_album_search_index"):
+    with patch("ajapaik.ajapaik_curator.services.update_album_search_index"):
         req = _attach_user(
             rf.post(
                 "/curator/update-my-album/",
@@ -204,13 +204,49 @@ def test_parent_album_autocomplete_limits_to_50_and_escapes_html() -> None:
 
     rf = RequestFactory()
     req = _attach_user(rf.get("/autocomplete/parent-album/"), user)
-    resp = ParentAlbumAutocomplete().get(req)
+    view = ParentAlbumAutocomplete()
+    view.request = req
+    resp = view.get(req)
     html = resp.content.decode("utf-8")
 
     assert resp.status_code == 200
     assert html.count("<span data-value=") == 50
     assert "<script>" not in html
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in html
+
+
+@pytest.mark.django_db
+def test_legacy_curator_selectable_albums_lists_albums_by_name() -> None:
+    user = _make_user("curator_selectable")
+    other = _make_user("curator_selectable_other")
+    own_private = _make_album(user.profile, name="A own private", is_public=False)
+    others_open = _make_album(other.profile, name="B others open", is_public=False, open=True)
+    _make_album(other.profile, name="C others private", is_public=False)
+    _make_album(user.profile, name="D own import", atype=Album.AUTO)
+
+    req = _attach_user(RequestFactory().get("/curator/selectable-albums/"), user)
+    resp = curator_views.curator_selectable_albums(req)
+
+    assert [item["id"] for item in json.loads(resp.content)] == [own_private.id, others_open.id]
+
+
+def test_legacy_curator_search_passes_form_values_to_shared_search() -> None:
+    req = RequestFactory().post(
+        "/curator/search/", {"fullSearch": "tallinn", "useFinna": "on", "driverPage": "3"}
+    )
+    with patch.object(curator_views, "run_curator_search", return_value='{"result": {}}') as search:
+        resp = curator_views.curator_search(req)
+
+    assert json.loads(resp.content) == {"result": {}}
+    params = search.call_args.args[0]
+    assert (params.full_search, params.use_finna, params.use_flickr, params.driver_page) == (
+        "tallinn",
+        True,
+        False,
+        3,
+    )
+    # Unchecked checkboxes are absent from the form post, so the legacy search keeps them off.
+    assert params.filter_existing is False
 
 
 @pytest.mark.django_db

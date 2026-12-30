@@ -3123,3 +3123,33 @@ msgstr "Check that the browser has location permission."
 msgid "Outdoors, the first fix may take a few seconds."
 msgstr "Outdoors, the first fix may take a few seconds."
 
+msgid "Invalid parent album."
+msgstr "Invalid parent album."
+
+msgid "The archive contains unsafe file paths, nothing was imported:"
+msgstr "The archive contains unsafe file paths, nothing was imported:"
+
+msgid "The CSV file must be UTF-8 encoded."
+msgstr "The CSV file must be UTF-8 encoded."
+
+#, python-format
+msgid "The CSV file is missing required columns: %(columns)s"
+msgstr "The CSV file is missing required columns: %(columns)s"
+
+msgid "The archive must be a ZIP file."
+msgstr "The archive must be a ZIP file."
+
+
+#, python-format
+msgid "Image URL is not allowed: %(url)s"
+msgstr "Image URL is not allowed: %(url)s"
+
+#, python-format
+msgid "The image could not be downloaded from the source archive: %(url)s"
+msgstr "The image could not be downloaded from the source archive: %(url)s"
+
+msgid "You cannot add photos to some of the selected albums."
+msgstr "You cannot add photos to some of the selected albums."
+
+msgid "Invalid import album."
+msgstr "Invalid import album."

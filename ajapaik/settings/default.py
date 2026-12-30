@@ -205,6 +205,7 @@ INSTALLED_APPS = [
     "dal_select2",
     "sorl.thumbnail",
     "rest_framework",
+    "drf_spectacular",
     "compressor",
     "modeltranslation",
     "haystack",
@@ -276,6 +277,16 @@ REST_FRAMEWORK = {
     ),
     "EXCEPTION_HANDLER": "ajapaik.ajapaik.api.custom_exception_handler",
     "PAGE_SIZE": 100,
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+# OpenAPI schema covers only the /api/v2/ endpoints; legacy v1 endpoints are excluded.
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Ajapaik API",
+    "VERSION": "2.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "COMPONENT_SPLIT_REQUEST": True,
+    "PREPROCESSING_HOOKS": ["ajapaik.ajapaik.api_v2.schema.only_v2_endpoints"],
 }
 
 DEFAULT_FROM_EMAIL = "info@ajapaik.ee"

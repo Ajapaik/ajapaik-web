@@ -426,6 +426,8 @@ urlpatterns += [
     ),
 ]
 
+urlpatterns += [path("api/v2/", include("ajapaik.ajapaik.api_v2.urls"))]
+
 urlpatterns += [
     path("delfi-api/v1/photo/", delfi.photo_info),
     path("delfi_api/v1/photo/", delfi.photo_info),
