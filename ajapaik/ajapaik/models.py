@@ -10,6 +10,7 @@ from functools import cached_property
 from io import StringIO
 from json import loads
 from math import degrees
+from typing import Iterable
 from urllib.request import urlopen
 
 import numpy
@@ -546,6 +547,17 @@ class Album(Model):
 
     def light_save(self, *args, **kwargs):
         super().save(*args, **kwargs)
+
+    @classmethod
+    def sync_parent_calculated_fields_for(cls, albums: Iterable["Album"]) -> None:
+        parent_ids = {
+            album.subalbum_of_id
+            for album in albums
+            if album.subalbum_of_id is not None
+        }
+        for parent in cls.objects.filter(pk__in=parent_ids):
+            parent.set_calculated_fields()
+            parent.light_save()
 
     def fill_untranslated_fields(self):
         # Find filled field to base translation off

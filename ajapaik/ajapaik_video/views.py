@@ -10,7 +10,7 @@ from django.utils.translation import gettext as _
 
 from ajapaik.ajapaik.decorators import registered_api_login_required
 from ajapaik.ajapaik.forms import VideoStillCaptureForm
-from ajapaik.ajapaik.models import AlbumPhoto, Photo, Points, Source, Video
+from ajapaik.ajapaik.models import Album, AlbumPhoto, Photo, Points, Source, Video
 from ajapaik.ajapaik.utils import is_ajax
 
 
@@ -85,7 +85,8 @@ def generate_still_from_video(request):
                     created=still.created,
                 ).save()
                 a.set_calculated_fields()
-                a.save()
+                a.light_save()
+                Album.sync_parent_calculated_fields_for([a])
                 still.add_to_source_album()
         context["stillId"] = still.id
 
