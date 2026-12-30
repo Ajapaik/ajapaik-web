@@ -2237,6 +2237,8 @@ class Video(Model):
 
 
 class MyXtdComment(XtdComment):
+    # TODO: Move comment data (threads, flags, likes) to our own models and remove the
+    # django-comments-xtd dependency once the React frontend replaces the xtd UI.
     facebook_comment_id = CharField(max_length=255, blank=True, null=True)
 
     def save(self, **kwargs: Any) -> None:

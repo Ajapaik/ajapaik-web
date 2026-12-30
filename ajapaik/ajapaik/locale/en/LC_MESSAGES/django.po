@@ -3180,3 +3180,9 @@ msgstr "You have already confirmed this dating."
 
 msgid "Please verify your e-mail address. We have sent you a verification link."
 msgstr "Please verify your e-mail address. We have sent you a verification link."
+
+msgid "This photo has no location to confirm."
+msgstr "This photo has no location to confirm."
+
+msgid "You have already confirmed this location."
+msgstr "You have already confirmed this location."

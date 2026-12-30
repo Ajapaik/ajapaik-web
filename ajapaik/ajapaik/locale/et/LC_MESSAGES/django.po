@@ -2945,3 +2945,9 @@ msgstr "Oled selle dateeringu juba kinnitanud."
 
 msgid "Please verify your e-mail address. We have sent you a verification link."
 msgstr "Palun kinnita oma e-posti aadress. Saatsime sulle kinnituslingi."
+
+msgid "This photo has no location to confirm."
+msgstr "Sellel fotol pole kinnitatavat asukohta."
+
+msgid "You have already confirmed this location."
+msgstr "Oled selle asukoha juba kinnitanud."
