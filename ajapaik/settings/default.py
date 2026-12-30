@@ -287,6 +287,9 @@ SPECTACULAR_SETTINGS = {
     "SERVE_INCLUDE_SCHEMA": False,
     "COMPONENT_SPLIT_REQUEST": True,
     "PREPROCESSING_HOOKS": ["ajapaik.ajapaik.api_v2.schema.only_v2_endpoints"],
+    "ENUM_NAME_OVERRIDES": {
+        "DatingAccuracyEnum": "ajapaik.ajapaik.models.Dating.ACCURACY_CHOICES",
+    },
 }
 
 DEFAULT_FROM_EMAIL = "info@ajapaik.ee"

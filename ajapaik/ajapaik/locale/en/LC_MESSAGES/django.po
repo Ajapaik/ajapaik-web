@@ -3153,3 +3153,27 @@ msgstr "You cannot add photos to some of the selected albums."
 
 msgid "Invalid import album."
 msgstr "Invalid import album."
+
+msgid "Not found."
+msgstr "Not found."
+
+msgid "Internal server error."
+msgstr "Internal server error."
+
+msgid "This conflicts with existing data."
+msgstr "This conflicts with existing data."
+
+msgid "Invalid accuracy."
+msgstr "Invalid accuracy."
+
+msgid "Enter a start or end date."
+msgstr "Enter a start or end date."
+
+msgid "You have already added this dating."
+msgstr "You have already added this dating."
+
+msgid "You cannot confirm your own dating."
+msgstr "You cannot confirm your own dating."
+
+msgid "You have already confirmed this dating."
+msgstr "You have already confirmed this dating."

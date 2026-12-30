@@ -120,6 +120,21 @@ dataclasses rather than loose dictionaries.
 - Use `snake_case` field names in new API payloads, even when the legacy endpoint uses `camelCase`.
 - Do not change the response format of existing legacy views when introducing serializers or dataclasses behind them.
 
+### Code layout
+
+- Views, including API views, live in `views.py` modules, and serializers in `serializers.py` modules. Do not name
+  modules after the feature they serve (such as `curator.py`); use the feature as a package name instead.
+- v2 API code is grouped by feature inside the `api_v2` package of the Django app that hosts it:
+  `<app>/api_v2/<feature>/views.py` and `<app>/api_v2/<feature>/serializers.py`, for example
+  `ajapaik/api_v2/curator/views.py` and `ajapaik/api_v2/csv_import/views.py`.
+- The top level of `api_v2` only holds shared API infrastructure: base classes, permissions, schema hooks, and
+  URL routing.
+- Business logic stays in the feature app's `services.py` (for example `ajapaik_curator/services.py`), so legacy
+  views and v2 views share it.
+- When a `views.py` or `serializers.py` grows too large, turn it into a package (for example `views/`) split into
+  submodules named by responsibility, and re-export the public names from its `__init__.py` so imports keep
+  working.
+
 ### Imports and dependency management (Python)
 
 - Prefer module-level imports. Avoid local/function-scope imports except as a last resort to break a proven circular

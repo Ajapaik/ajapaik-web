@@ -26,6 +26,7 @@ SELECTABLE_ALBUMS_URL = "/api/v2/curator/selectable-albums/"
 PARENT_ALBUMS_URL = "/api/v2/curator/parent-albums/"
 SEARCH_URL = "/api/v2/curator/search/"
 UPLOADS_URL = "/api/v2/curator/uploads/"
+ME_URL = "/api/v2/me/"
 CSV_HEADER = "file,album,person_album\n"
 
 
@@ -70,15 +71,20 @@ def _zip_bytes(members: dict[str, bytes]) -> bytes:
 
 
 @pytest.mark.django_db
-def test_v2_endpoints_reject_anonymous_users() -> None:
-    client = APIClient()
-    assert client.get(MY_ALBUMS_URL).status_code == 403
-    assert client.put(f"{MY_ALBUMS_URL}1/", {"name": "x"}).status_code == 403
-    assert client.post(CSV_IMPORT_URL, {}).status_code == 403
-    for url in (MY_IMPORTS_URL, SELECTABLE_ALBUMS_URL, PARENT_ALBUMS_URL):
-        assert client.get(url).status_code == 403
-    assert client.post(SEARCH_URL, {}).status_code == 403
-    assert client.post(UPLOADS_URL, {}).status_code == 403
+def test_v2_endpoints_ask_anonymous_and_pseudo_users_to_log_in() -> None:
+    pseudo_user = User.objects.create_user(username="_session_xyz", password=get_random_string(16))
+    pseudo_client = APIClient()
+    pseudo_client.force_login(pseudo_user)
+    for client in (APIClient(), pseudo_client):
+        response = client.get(MY_ALBUMS_URL)
+        assert response.status_code == 401
+        assert response["WWW-Authenticate"] == "Session"
+        assert client.put(f"{MY_ALBUMS_URL}1/", {"name": "x"}).status_code == 401
+        assert client.post(CSV_IMPORT_URL, {}).status_code == 401
+        for url in (MY_IMPORTS_URL, SELECTABLE_ALBUMS_URL, PARENT_ALBUMS_URL):
+            assert client.get(url).status_code == 401
+        assert client.post(SEARCH_URL, {}).status_code == 401
+        assert client.post(UPLOADS_URL, {}).status_code == 401
 
 
 @pytest.mark.django_db
@@ -254,7 +260,7 @@ def test_v2_schema_endpoint_is_staff_only() -> None:
     staff.is_staff = True
     staff.save(update_fields=["is_staff"])
 
-    assert APIClient().get("/api/v2/schema/").status_code == 403
+    assert APIClient().get("/api/v2/schema/").status_code == 401
     assert _client_for(_make_user("schema_user")).get("/api/v2/schema/").status_code == 403
     response = _client_for(staff).get("/api/v2/schema/")
     assert response.status_code == 200
@@ -268,6 +274,7 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
 
     paths = yaml.safe_load(schema_file.read_text(encoding="utf-8"))["paths"]
     assert set(paths) == {
+        "/api/v2/me/",
         "/api/v2/curator/my-albums/",
         "/api/v2/curator/my-albums/{album_id}/",
         "/api/v2/curator/my-imports/",
@@ -276,6 +283,8 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
         "/api/v2/curator/search/",
         "/api/v2/curator/uploads/",
         "/api/v2/csv-imports/",
+        "/api/v2/photos/{photo_id}/datings/",
+        "/api/v2/datings/{dating_id}/confirmations/",
     }
 
 
@@ -431,7 +440,7 @@ def test_v2_upload_validates_albums_and_photos() -> None:
         body = {"photos": [_upload_photo()], "album_ids": [own_album.id], **payload}
         return client.post(UPLOADS_URL, body, format="json")
 
-    with patch("ajapaik.ajapaik.api_v2.curator.upload_curator_photos") as upload:
+    with patch("ajapaik.ajapaik.api_v2.curator.views.upload_curator_photos") as upload:
         assert "album_ids" in post(album_ids=[own_album.id, others_private.id]).data
         assert "album_ids" in post(album_ids=[]).data
         assert "auto_album_id" in post(auto_album_id=others_import.id).data
@@ -489,3 +498,81 @@ def test_v2_upload_sends_photos_in_one_call_and_returns_results_in_order() -> No
     assert selection["1"]["persons"] == ["Jaan"]
     assert (album_ids, auto_album_id, etera_token) == ([album.id], auto_album.id, "token")
     assert game_url.startswith("http://testserver/")
+
+
+@pytest.mark.django_db
+def test_v2_returns_json_to_browsers_instead_of_browsable_html() -> None:
+    client = _client_for(_make_user("v2_browser"))
+
+    response = client.get(MY_ALBUMS_URL, HTTP_ACCEPT="text/html,application/xhtml+xml,*/*;q=0.8")
+
+    assert response.status_code == 200
+    assert response["Content-Type"] == "application/json"
+
+
+@pytest.mark.django_db
+def test_v2_unknown_paths_return_json_404() -> None:
+    for client in (APIClient(), _client_for(_make_user("v2_lost"))):
+        response = client.get("/api/v2/does-not-exist/")
+        assert response.status_code == 404
+        assert response["Content-Type"] == "application/json"
+        assert response.json() == {"detail": "Not found."}
+
+
+@pytest.mark.django_db
+def test_v2_unexpected_errors_return_json_500_and_are_logged(caplog: Any) -> None:
+    client = _client_for(_make_user("v2_crash"))
+
+    with patch("ajapaik.ajapaik.api_v2.curator.views.get_my_albums", side_effect=RuntimeError("boom")):
+        response = client.get(MY_ALBUMS_URL)
+
+    assert response.status_code == 500
+    assert response["Content-Type"] == "application/json"
+    assert response.json() == {"detail": "Internal server error."}
+    assert any(
+        record.name == "django.request" and record.exc_info and str(record.exc_info[1]) == "boom"
+        for record in caplog.records
+    )
+
+
+@pytest.mark.django_db
+def test_v2_me_for_anonymous_visitor_sets_csrf_cookie_and_is_not_cached() -> None:
+    client = APIClient()
+    pseudo_user = User.objects.create_user(username="_session_abc", password=get_random_string(16))
+
+    response = client.get(ME_URL, HTTP_ACCEPT_LANGUAGE="et")
+    client.force_login(pseudo_user)
+    pseudo_response = client.get(ME_URL)
+
+    assert response.status_code == 200
+    assert response.json() == {"is_authenticated": False, "language": "et", "user": None}
+    assert "csrftoken" in response.cookies
+    assert "no-cache" in response["Cache-Control"]
+    assert pseudo_response.json()["user"] is None
+
+
+@pytest.mark.django_db
+def test_v2_me_returns_registered_user_with_permissions_and_settings() -> None:
+    user = _csv_uploader("v2_me")
+    profile = user.profile
+    profile.display_name = "Me Myself"
+    profile.preferred_language = "en"
+    profile.save()
+
+    data = _client_for(user).get(ME_URL).json()
+
+    assert data["is_authenticated"] is True
+    assert data["user"] == {
+        "id": user.id,
+        "display_name": "Me Myself",
+        "profile_url": f"/user/{user.id}/",
+        "permissions": {"is_staff": False, "is_superuser": False, "can_import_csv": True},
+        "settings": {
+            "preferred_language": "en",
+            "newsletter_consent": None,
+            "wikimedia_commons_rephoto_upload_consent": None,
+        },
+    }
+    assert _client_for(_make_user("v2_me_plain")).get(ME_URL).json()["user"]["permissions"][
+        "can_import_csv"
+    ] is False

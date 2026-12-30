@@ -2918,3 +2918,27 @@ msgstr "Mõnda valitud albumisse ei saa sa fotosid lisada."
 
 msgid "Invalid import album."
 msgstr "Vigane impordialbum."
+
+msgid "Not found."
+msgstr "Ei leitud."
+
+msgid "Internal server error."
+msgstr "Serveri sisemine viga."
+
+msgid "This conflicts with existing data."
+msgstr "See on vastuolus olemasolevate andmetega."
+
+msgid "Invalid accuracy."
+msgstr "Vigane täpsus."
+
+msgid "Enter a start or end date."
+msgstr "Sisesta algus- või lõpukuupäev."
+
+msgid "You have already added this dating."
+msgstr "Oled selle dateeringu juba lisanud."
+
+msgid "You cannot confirm your own dating."
+msgstr "Oma dateeringut ei saa kinnitada."
+
+msgid "You have already confirmed this dating."
+msgstr "Oled selle dateeringu juba kinnitanud."

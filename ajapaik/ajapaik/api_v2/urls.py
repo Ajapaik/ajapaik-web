@@ -1,10 +1,11 @@
-from django.urls import path
+from django.urls import path, re_path
 from drf_spectacular.views import SpectacularAPIView
-from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import IsAdminUser
 
-from ajapaik.ajapaik.api_v2.csv_import import CsvImportView
-from ajapaik.ajapaik.api_v2.curator import (
+from ajapaik.ajapaik.api_v2.auth.views import MeView
+from ajapaik.ajapaik.api_v2.base import V2SessionAuthentication, v2_not_found
+from ajapaik.ajapaik.api_v2.csv_import.views import CsvImportView
+from ajapaik.ajapaik.api_v2.curator.views import (
     CuratorSearchView,
     CuratorUploadView,
     MyAlbumDetailView,
@@ -13,6 +14,7 @@ from ajapaik.ajapaik.api_v2.curator import (
     ParentAlbumCandidateListView,
     SelectableAlbumListView,
 )
+from ajapaik.ajapaik.api_v2.datings.views import DatingConfirmationView, PhotoDatingListView
 
 app_name = "api_v2"
 
@@ -20,11 +22,12 @@ urlpatterns = [
     path(
         "schema/",
         SpectacularAPIView.as_view(
-            authentication_classes=[SessionAuthentication],
+            authentication_classes=[V2SessionAuthentication],
             permission_classes=[IsAdminUser],
         ),
         name="schema",
     ),
+    path("me/", MeView.as_view(), name="me"),
     path("curator/my-albums/", MyAlbumListView.as_view(), name="curator_my_albums"),
     path(
         "curator/my-albums/<int:album_id>/",
@@ -45,4 +48,16 @@ urlpatterns = [
     path("curator/search/", CuratorSearchView.as_view(), name="curator_search"),
     path("curator/uploads/", CuratorUploadView.as_view(), name="curator_uploads"),
     path("csv-imports/", CsvImportView.as_view(), name="csv_import"),
+    path(
+        "photos/<int:photo_id>/datings/",
+        PhotoDatingListView.as_view(),
+        name="photo_datings",
+    ),
+    path(
+        "datings/<int:dating_id>/confirmations/",
+        DatingConfirmationView.as_view(),
+        name="dating_confirmations",
+    ),
+    # Must stay last: unknown /api/v2/ paths get a JSON 404 instead of the HTML page.
+    re_path(r"^.*$", v2_not_found),
 ]
