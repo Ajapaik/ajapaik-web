@@ -11,6 +11,7 @@ from django.test import RequestFactory
 from django.http import HttpRequest
 from django.utils.crypto import get_random_string
 from django.utils.translation import override
+from rest_framework.test import force_authenticate
 
 from ajapaik.ajapaik.autocomplete_views import ParentAlbumAutocomplete
 from ajapaik.ajapaik.models import Album, AlbumPhoto, Photo, Profile
@@ -204,7 +205,8 @@ def test_parent_album_autocomplete_limits_to_50_and_escapes_html() -> None:
 
     rf = RequestFactory()
     req = _attach_user(rf.get("/autocomplete/parent-album/"), user)
-    resp = ParentAlbumAutocomplete().get(req)
+    force_authenticate(req, user=user)
+    resp = ParentAlbumAutocomplete.as_view()(req)
     html = resp.content.decode("utf-8")
 
     assert resp.status_code == 200

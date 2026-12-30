@@ -29,7 +29,11 @@ def rephoto_upload(request: HttpRequest, photo_id: int) -> JsonResponse:
     photo = get_object_or_404(Photo, pk=photo_id)
     profile = request.get_user().profile
     django_user = request.get_user()
-    social_account = SocialAccount.objects.filter(user=request.user).first()
+    social_account = (
+        SocialAccount.objects.filter(user=request.user).first()
+        if request.user.is_authenticated
+        else None
+    )
     if (
         not social_account
         and not django_user.email
@@ -46,7 +50,7 @@ def rephoto_upload(request: HttpRequest, photo_id: int) -> JsonResponse:
             return JsonResponse({"new_id": cached_id})
 
         if cache.get(lock_key):
-            for _ in range(30):
+            for _attempt in range(30):
                 time.sleep(0.5)
                 cached_id = cache.get(f"rephoto_upload_{client_upload_id}")
                 if cached_id:

@@ -3,7 +3,7 @@ from io import BytesIO
 from unittest.mock import MagicMock, patch
 
 import pytest
-from django.contrib.auth.models import User
+from django.contrib.auth.models import AnonymousUser, User
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, override_settings
@@ -12,6 +12,7 @@ from PIL import Image
 
 from ajapaik.ajapaik import views as ajapaik_views
 from ajapaik.ajapaik.models import GeoTag, Licence, Photo, PhotoFlipSuggestion
+from ajapaik.ajapaik.user_middleware import get_shared_anonymous_user
 from ajapaik.ajapaik_upload.rephoto import views as rephoto_views
 
 
@@ -235,7 +236,7 @@ def test_rephoto_upload_deduplicates_within_90s_and_by_client_upload_id(tmp_path
 
 
 @pytest.mark.django_db
-def test_rephoto_upload_rejects_non_post_and_unauthenticated():
+def test_rephoto_upload_rejects_non_post_and_unauthenticated() -> None:
     historic = _make_photo("Auth check historic")
     anon = _make_user("_anon_rephoto_test", with_email=False)
     rf = RequestFactory()
@@ -246,4 +247,11 @@ def test_rephoto_upload_rejects_non_post_and_unauthenticated():
     req_post = _attach_user(rf.post(f"/rephoto-upload/{historic.id}/", {}), anon)
     resp = rephoto_views.rephoto_upload(req_post, historic.id)
     assert "error" in json.loads(resp.content)
+
+    # Cookieless AnonymousUser with shared readonly user from UserMiddleware
+    req_anon_user = rf.post(f"/rephoto-upload/{historic.id}/", {})
+    req_anon_user.user = AnonymousUser()
+    req_anon_user.get_user = get_shared_anonymous_user
+    resp_anon = rephoto_views.rephoto_upload(req_anon_user, historic.id)
+    assert "error" in json.loads(resp_anon.content)
     assert Photo.objects.filter(rephoto_of=historic).count() == 0
