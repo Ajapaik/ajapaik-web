@@ -10,6 +10,7 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
 from django.core.management import call_command
+from django.http import HttpResponse
 from django.test import RequestFactory
 from django.utils import timezone
 from django.utils.crypto import get_random_string
@@ -296,6 +297,18 @@ def test_mutation_views_reject_anonymous_and_legacy_session_users():
             assert resp.status_code == 401, f"{api_cls.__name__}.get allowed {actor!r}"
 
 
+def test_should_record_photo_view_returns_plain_bool_without_csrf_decorator() -> None:
+    rf = RequestFactory()
+    cookieless_req = rf.get("/photo/1/", HTTP_USER_AGENT="Mozilla/5.0 Chrome/131.0")
+    cookieless_req.user = AnonymousUser()
+    cookieless_req.session = SimpleNamespace(session_key=None)
+
+    result = ajapaik_views._should_record_photo_view(cookieless_req)
+    assert result is False
+    assert isinstance(result, bool)
+    assert not hasattr(ajapaik_views._should_record_photo_view, "__wrapped__")
+
+
 @pytest.mark.django_db
 def test_photo_slug_bot_and_cookieless_do_not_write_view_count_or_session():
     reset_shared_anonymous_user_cache()
@@ -307,24 +320,27 @@ def test_photo_slug_bot_and_cookieless_do_not_write_view_count_or_session():
         patch("ajapaik.ajapaik.views.get_thumbnail", return_value=fake_thumb),
         patch(
             "ajapaik.ajapaik.views.render",
-            side_effect=lambda req, tpl, ctx: MagicMock(status_code=200),
+            side_effect=lambda req, tpl, ctx: HttpResponse("ok"),
         ),
     ):
         # 1. Googlebot must not increment view_count or create a session/user
         bot_req = _attach_middleware(
             rf.get(f"/photo/{photo.id}/", HTTP_USER_AGENT="Googlebot/2.1")
         )
-        ajapaik_views.photo_slug(bot_req, photo_id=photo.id)
+        bot_resp = ajapaik_views.photo_slug(bot_req, photo_id=photo.id)
+        assert bot_resp.status_code == 200
         photo.refresh_from_db()
         assert photo.view_count == 0
         assert bot_req.session.session_key is None
         assert bot_req.session.modified is False
 
-        # 2. Cookieless anonymous visitor must not create a new django_session row
+        # 2. Cookieless anonymous visitor gets a CSRF cookie without creating a django_session row
         anon_req = _attach_middleware(
             rf.get(f"/photo/{photo.id}/", HTTP_USER_AGENT="Mozilla/5.0 Chrome/131.0")
         )
-        ajapaik_views.photo_slug(anon_req, photo_id=photo.id)
+        anon_resp = ajapaik_views.photo_slug(anon_req, photo_id=photo.id)
+        assert anon_resp.status_code == 200
+        assert settings.CSRF_COOKIE_NAME in anon_resp.cookies
         photo.refresh_from_db()
         assert photo.view_count == 0
         assert anon_req.session.session_key is None

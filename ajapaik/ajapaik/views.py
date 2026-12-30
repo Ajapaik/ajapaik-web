@@ -758,8 +758,7 @@ def _get_photo_display_thumb_size(photo_obj):
     return get_thumbnail(photo_obj.image, "1024x1024").size
 
 
-@ensure_csrf_cookie
-def _should_record_photo_view(request) -> bool:
+def _should_record_photo_view(request: HttpRequest) -> bool:
     """Return True when a photo view should update view_count/session state.
 
     Skips known crawlers/bots and cookieless unauthenticated requests so that
@@ -771,6 +770,7 @@ def _should_record_photo_view(request) -> bool:
     )
 
 
+@ensure_csrf_cookie
 def photo_slug(request, photo_id=None, pseudo_slug=None):
     # Because of some bad design decisions, we have a URL /photo, let's just give a last photo
     if photo_id is None:
