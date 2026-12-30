@@ -11,6 +11,7 @@ from ajapaik.ajapaik.api_v2.auth.views import (
     RegistrationView,
 )
 from ajapaik.ajapaik.api_v2.base import V2SessionAuthentication, v2_not_found
+from ajapaik.ajapaik.api_v2.comments.views import CommentDetailView, PhotoCommentListView
 from ajapaik.ajapaik.api_v2.csv_import.views import CsvImportView
 from ajapaik.ajapaik.api_v2.curator.views import (
     CuratorSearchView,
@@ -95,6 +96,12 @@ urlpatterns = [
         PhotoGeotagConfirmationView.as_view(),
         name="photo_geotag_confirmations",
     ),
+    path(
+        "photos/<int:photo_id>/comments/",
+        PhotoCommentListView.as_view(),
+        name="photo_comments",
+    ),
+    path("comments/<int:comment_id>/", CommentDetailView.as_view(), name="comment_detail"),
     # Must stay last: unknown /api/v2/ paths get a JSON 404 instead of the HTML page.
     re_path(r"^.*$", v2_not_found),
 ]

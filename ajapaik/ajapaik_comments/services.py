@@ -3,7 +3,7 @@
 TODO: Move comment data to our own models and remove the django-comments-xtd dependency.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -27,12 +27,6 @@ class InvalidReplyTarget(Exception):
 
 
 @dataclass(frozen=True)
-class CommentThread:
-    comment: MyXtdComment
-    replies: list[MyXtdComment] = field(default_factory=list)
-
-
-@dataclass(frozen=True)
 class RemovedComment:
     comment: MyXtdComment
     flag: CommentFlag
@@ -47,8 +41,11 @@ def _photo_comments(photo: Photo) -> QuerySet[MyXtdComment]:
     )
 
 
-def get_photo_comment_threads(photo: Photo) -> list[CommentThread]:
-    """Comments of a photo that are not removed, as threads of a top-level comment and its replies, oldest first."""
+def get_photo_comment_threads(photo: Photo) -> list[MyXtdComment]:
+    """Top-level comments of a photo that are not removed, oldest first.
+
+    Each comment has its replies, oldest first, in a ``replies`` list.
+    """
     comments = list(
         _photo_comments(photo)
         .select_related("user__profile")
@@ -58,11 +55,12 @@ def get_photo_comment_threads(photo: Photo) -> list[CommentThread]:
         )
         .order_by("submit_date", "id")
     )
-    threads = {comment.pk: CommentThread(comment) for comment in comments if comment.parent_id == comment.pk}
+    threads = {comment.pk: comment for comment in comments if comment.parent_id == comment.pk}
+    for thread in threads.values():
+        thread.replies = []
     for comment in comments:
-        thread = threads.get(comment.parent_id)
-        if comment.parent_id != comment.pk and thread is not None:
-            thread.replies.append(comment)
+        if comment.parent_id != comment.pk and comment.parent_id in threads:
+            threads[comment.parent_id].replies.append(comment)
     return list(threads.values())
 
 

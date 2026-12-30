@@ -296,6 +296,8 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
         "/api/v2/datings/{dating_id}/confirmations/",
         "/api/v2/photos/{photo_id}/geotags/",
         "/api/v2/photos/{photo_id}/geotag-confirmations/",
+        "/api/v2/photos/{photo_id}/comments/",
+        "/api/v2/comments/{comment_id}/",
     }
 
 

@@ -3186,3 +3186,9 @@ msgstr "This photo has no location to confirm."
 
 msgid "You have already confirmed this location."
 msgstr "You have already confirmed this location."
+
+msgid "You can only reply to a top-level comment of this photo."
+msgstr "You can only reply to a top-level comment of this photo."
+
+msgid "You can only change your own comments."
+msgstr "You can only change your own comments."

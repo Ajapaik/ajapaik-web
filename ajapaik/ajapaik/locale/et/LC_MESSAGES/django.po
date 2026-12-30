@@ -2951,3 +2951,9 @@ msgstr "Sellel fotol pole kinnitatavat asukohta."
 
 msgid "You have already confirmed this location."
 msgstr "Oled selle asukoha juba kinnitanud."
+
+msgid "You can only reply to a top-level comment of this photo."
+msgstr "Vastata saab ainult selle foto ?lemise taseme kommentaarile."
+
+msgid "You can only change your own comments."
+msgstr "Muuta saab ainult enda kommentaare."
