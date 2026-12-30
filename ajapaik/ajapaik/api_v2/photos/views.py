@@ -10,15 +10,18 @@ from rest_framework.views import APIView
 
 from ajapaik.ajapaik.api_v2.base import V2APIMixin
 from ajapaik.ajapaik.api_v2.photos.serializers import (
+    LIKE_LEVELS,
     GalleryPageSerializer,
     GalleryQuerySerializer,
     PhotoDetailSerializer,
+    PhotoLikeRequestSerializer,
+    PhotoLikeSerializer,
     RephotoSerializer,
 )
 from ajapaik.ajapaik.decorators import _is_registered_user
 from ajapaik.ajapaik.gallery_service import get_gallery_page
 from ajapaik.ajapaik.models import Photo
-from ajapaik.ajapaik.photo_service import get_photo_detail, get_photo_rephotos
+from ajapaik.ajapaik.photo_service import get_photo_detail, get_photo_rephotos, set_photo_like
 
 
 class GalleryView(V2APIMixin, APIView):
@@ -67,3 +70,27 @@ class PhotoRephotoListView(V2APIMixin, ListAPIView):
         if rephotos is None:
             raise NotFound
         return rephotos
+
+
+class PhotoLikeView(V2APIMixin, APIView):
+    """The current user's like of a photo: PUT sets "like" or "love", DELETE removes it."""
+
+    @staticmethod
+    def _get_photo(photo_id: int) -> Photo:
+        photo = Photo.objects.filter(pk=photo_id).first()
+        if photo is None:
+            raise NotFound
+        return photo
+
+    @extend_schema(request=PhotoLikeRequestSerializer, responses=PhotoLikeSerializer)
+    def put(self, request: Request, photo_id: int) -> Response:
+        photo = self._get_photo(photo_id)
+        serializer = PhotoLikeRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        level = LIKE_LEVELS[serializer.validated_data["level"]]
+        return Response(PhotoLikeSerializer(set_photo_like(request.user.profile, photo, level)).data)
+
+    @extend_schema(request=None, responses=PhotoLikeSerializer)
+    def delete(self, request: Request, photo_id: int) -> Response:
+        photo = self._get_photo(photo_id)
+        return Response(PhotoLikeSerializer(set_photo_like(request.user.profile, photo, 0)).data)

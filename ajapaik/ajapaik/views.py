@@ -10,7 +10,7 @@ from django.contrib.gis.geos import Point
 from django.contrib.gis.measure import D
 from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import F, Max, Min, Q, Sum
+from django.db.models import F, Max, Min, Q
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -77,6 +77,7 @@ from ajapaik.utils import (
 )
 
 from .gallery_service import get_filtered_data_for_gallery
+from .photo_service import LIKE_LEVEL, LOVE_LEVEL, get_photo_liker_count, set_photo_like
 from .utils import get_pagination_parameters, is_ajax
 
 log = logging.getLogger(__name__)
@@ -1124,37 +1125,14 @@ def update_like_state(request):
     if form.is_valid() and profile:
         p = form.cleaned_data["photo"]
         like = PhotoLike.objects.filter(photo=p, profile=profile).first()
-        if like:
-            if like.level == 1:
-                like.level = 2
-                like.save()
-                context["level"] = 2
-            elif like.level == 2:
-                like.delete()
-                context["level"] = 0
-                p.first_like = None
-                p.latest_list = None
-        else:
-            like = PhotoLike(profile=profile, photo=p, level=1)
-            like.save()
-            context["level"] = 1
-        like_sum = p.likes.aggregate(Sum("level"))["level__sum"]
-        if not like_sum:
-            like_sum = 0
-        like_count = p.likes.distinct("profile").count()
-        context["likeCount"] = like_count
-        p.like_count = like_sum
-        if like_count > 0:
-            first_like = p.likes.order_by("created").first()
-            latest_like = p.likes.order_by("-created").first()
-            if first_like:
-                p.first_like = first_like.created
-            if latest_like:
-                p.latest_like = latest_like.created
-        else:
-            p.first_like = None
-            p.latest_like = None
-        p.light_save()
+        # Each click moves the like one step along: none -> like -> love -> none.
+        next_level = {None: LIKE_LEVEL, LIKE_LEVEL: LOVE_LEVEL, LOVE_LEVEL: 0}.get(
+            like.level if like else None
+        )
+        if next_level is not None:
+            set_photo_like(profile, p, next_level)
+            context["level"] = next_level
+        context["likeCount"] = get_photo_liker_count(p)
 
     return HttpResponse(json.dumps(context), content_type="application/json")
 

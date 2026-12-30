@@ -11,8 +11,10 @@ from ajapaik.ajapaik.gallery_service import (
 )
 from ajapaik.ajapaik.iiif_utils import build_iiif_service_path, photo_transform_version
 from ajapaik.ajapaik.models import Album, Licence, Photo, Profile, Source
-from ajapaik.ajapaik.photo_service import PhotoDetail
+from ajapaik.ajapaik.photo_service import LIKE_LEVEL, LOVE_LEVEL, PhotoDetail
 from ajapaik.ajapaik.types import GalleryPage, GalleryQuery
+
+LIKE_LEVELS = {"like": LIKE_LEVEL, "love": LOVE_LEVEL}
 
 SCENES = {Photo.INTERIOR: "interior", Photo.EXTERIOR: "exterior"}
 VIEWPOINT_ELEVATIONS = {
@@ -212,6 +214,18 @@ class PhotoViewerSerializer(serializers.Serializer):
     liked = serializers.BooleanField(read_only=True)
     loved = serializers.BooleanField(read_only=True)
     has_geotagged = serializers.BooleanField(read_only=True)
+
+
+class PhotoLikeRequestSerializer(serializers.Serializer):
+    level = serializers.ChoiceField(choices=list(LIKE_LEVELS))
+
+
+class PhotoLikeSerializer(serializers.Serializer):
+    """Serializes ``ajapaik.photo_service.PhotoLikeState``; ``like_count`` counts a love twice."""
+
+    liked = serializers.BooleanField(read_only=True)
+    loved = serializers.BooleanField(read_only=True)
+    like_count = serializers.IntegerField(read_only=True)
 
 
 class PhotoDetailSerializer(serializers.Serializer):

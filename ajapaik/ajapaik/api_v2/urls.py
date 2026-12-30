@@ -22,7 +22,13 @@ from ajapaik.ajapaik.api_v2.curator.views import (
     SelectableAlbumListView,
 )
 from ajapaik.ajapaik.api_v2.datings.views import DatingConfirmationView, PhotoDatingListView
-from ajapaik.ajapaik.api_v2.photos.views import GalleryView, PhotoDetailView, PhotoRephotoListView
+from ajapaik.ajapaik.api_v2.geotags.views import PhotoGeotagConfirmationView, PhotoGeotagListView
+from ajapaik.ajapaik.api_v2.photos.views import (
+    GalleryView,
+    PhotoDetailView,
+    PhotoLikeView,
+    PhotoRephotoListView,
+)
 
 app_name = "api_v2"
 
@@ -63,6 +69,7 @@ urlpatterns = [
     path("csv-imports/", CsvImportView.as_view(), name="csv_import"),
     path("photos/", GalleryView.as_view(), name="gallery"),
     path("photos/<int:photo_id>/", PhotoDetailView.as_view(), name="photo_detail"),
+    path("photos/<int:photo_id>/like/", PhotoLikeView.as_view(), name="photo_like"),
     path(
         "photos/<int:photo_id>/rephotos/",
         PhotoRephotoListView.as_view(),
@@ -77,6 +84,16 @@ urlpatterns = [
         "datings/<int:dating_id>/confirmations/",
         DatingConfirmationView.as_view(),
         name="dating_confirmations",
+    ),
+    path(
+        "photos/<int:photo_id>/geotags/",
+        PhotoGeotagListView.as_view(),
+        name="photo_geotags",
+    ),
+    path(
+        "photos/<int:photo_id>/geotag-confirmations/",
+        PhotoGeotagConfirmationView.as_view(),
+        name="photo_geotag_confirmations",
     ),
     # Must stay last: unknown /api/v2/ paths get a JSON 404 instead of the HTML page.
     re_path(r"^.*$", v2_not_found),

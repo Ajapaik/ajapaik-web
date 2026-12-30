@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from django.db.models import Q, QuerySet
+from django.db import transaction
+from django.db.models import Q, QuerySet, Sum
 
 from ajapaik.ajapaik.models import Album, GeoTag, Photo, PhotoLike, Profile
 from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
@@ -55,6 +56,41 @@ def _get_viewer_state(photo: Photo, profile: Profile) -> PhotoViewerState:
         loved=LOVE_LEVEL in like_levels,
         has_geotagged=GeoTag.objects.filter(photo=photo, user=profile).exists(),
     )
+
+
+def _update_photo_like_stats(photo: Photo) -> None:
+    likes = PhotoLike.objects.filter(photo=photo)
+    photo.like_count = likes.aggregate(level_sum=Sum("level"))["level_sum"] or 0
+    photo.first_like = likes.order_by("created").values_list("created", flat=True).first()
+    photo.latest_like = likes.order_by("-created").values_list("created", flat=True).first()
+    photo.light_save(update_fields=["like_count", "first_like", "latest_like"])
+
+
+@dataclass(frozen=True)
+class PhotoLikeState:
+    liked: bool
+    loved: bool
+    like_count: int
+
+
+def set_photo_like(profile: Profile, photo: Photo, level: int) -> PhotoLikeState:
+    """Set how much ``profile`` likes ``photo``: 0 removes the like, ``LIKE_LEVEL`` or ``LOVE_LEVEL`` sets it.
+
+    ``photo.like_count`` is the sum of all like levels, so a love counts twice.
+    """
+    with transaction.atomic():
+        likes = PhotoLike.objects.select_for_update().filter(photo=photo, profile=profile)
+        if level == 0:
+            likes.delete()
+        elif not likes.update(level=level):
+            PhotoLike.objects.create(photo=photo, profile=profile, level=level)
+        _update_photo_like_stats(photo)
+    return PhotoLikeState(liked=level == LIKE_LEVEL, loved=level == LOVE_LEVEL, like_count=photo.like_count)
+
+
+def get_photo_liker_count(photo: Photo) -> int:
+    """Number of users who like or love ``photo``."""
+    return PhotoLike.objects.filter(photo=photo).distinct("profile").count()
 
 
 def get_photo_detail(photo_id: int, profile: Profile | None) -> PhotoDetail | None:

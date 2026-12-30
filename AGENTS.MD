@@ -103,6 +103,11 @@ For explicitly requested API development, prefer Django REST Framework.
 
 Do not replace existing Django views with API endpoints unless migration is part of the requested task.
 
+When adding API endpoints or rewriting legacy functionality as an API, avoid relying on business logic hidden
+in Django model `save()` overrides. Prefer calling the required logic explicitly before or after saving, as
+appropriate, and preserve existing behavior for legacy callers. Phase out complex `save()` logic incrementally:
+move only the logic needed for the API work at hand, and leave unrelated overrides alone.
+
 ### Serializers and dataclasses
 
 New API code should validate input and shape output with DRF serializers, and pass data between layers as

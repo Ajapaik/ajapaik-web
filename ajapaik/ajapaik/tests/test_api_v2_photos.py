@@ -1,4 +1,5 @@
 import datetime
+import json
 from typing import Any
 from unittest.mock import patch
 
@@ -6,11 +7,13 @@ import pytest
 from django.contrib.auth.models import User
 from django.contrib.gis.geos import Point
 from django.db import connection
+from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.utils.crypto import get_random_string
 from rest_framework.test import APIClient
 
+from ajapaik.ajapaik import views as ajapaik_views
 from ajapaik.ajapaik.gallery_service import _legacy_gallery_form_data, get_filtered_data_for_gallery
 from ajapaik.ajapaik.models import Album, AlbumPhoto, GeoTag, Licence, Photo, PhotoLike, Source
 from ajapaik.ajapaik.types import GalleryQuery
@@ -281,3 +284,62 @@ def test_gallery_page_size_without_page_still_returns_first_photos_for_the_map()
     results = get_filtered_data_for_gallery(None, map_form_data, page_size=1)
 
     assert [photo.id for photo in results.photos] == [newest.id]
+
+
+def _legacy_like(user: User, photo: Photo) -> dict[str, Any]:
+    request = RequestFactory().post("/like/", {"photo": photo.id})
+    request.user = user
+    request.get_user = lambda: user
+    return json.loads(ajapaik_views.update_like_state(request).content)
+
+
+@pytest.mark.django_db
+def test_legacy_like_cycles_like_love_none_and_updates_photo_stats() -> None:
+    user = _make_user("legacy_liker")
+    other = _make_user("legacy_other_liker")
+    photo = _make_photo(description="Liked")
+    PhotoLike.objects.create(photo=photo, profile=other.profile, level=1)
+
+    responses = [_legacy_like(user, photo) for _ in range(3)]
+
+    assert responses == [
+        {"level": 1, "likeCount": 2},
+        {"level": 2, "likeCount": 2},
+        {"level": 0, "likeCount": 1},
+    ]
+    photo.refresh_from_db()
+    other_like = PhotoLike.objects.get(photo=photo)
+    assert (photo.like_count, photo.first_like, photo.latest_like) == (
+        1,
+        other_like.created,
+        other_like.created,
+    )
+
+
+@pytest.mark.django_db
+def test_v2_photo_like_sets_and_removes_the_users_like() -> None:
+    user = _make_user("v2_liker")
+    other = _make_user("v2_other_liker")
+    photo = _make_photo(description="Liked")
+    PhotoLike.objects.create(photo=photo, profile=other.profile, level=1)
+    client = _client_for(user)
+    url = f"/api/v2/photos/{photo.id}/like/"
+
+    assert APIClient().put(url, {"level": "like"}, format="json").status_code == 401
+    assert client.put(url, {"level": "adore"}, format="json").status_code == 400
+    assert client.put(f"/api/v2/photos/{photo.id + 1000}/like/", {"level": "like"}, format="json").status_code == 404
+    liked = client.put(url, {"level": "like"}, format="json")
+    loved = client.put(url, {"level": "love"}, format="json")
+    loved_again = client.put(url, {"level": "love"}, format="json")
+
+    assert liked.json() == {"liked": True, "loved": False, "like_count": 2}
+    assert loved.json() == loved_again.json() == {"liked": False, "loved": True, "like_count": 3}
+    assert PhotoLike.objects.filter(photo=photo, profile=user.profile).count() == 1
+    assert client.get(f"/api/v2/photos/{photo.id}/").json()["viewer"]["loved"] is True
+
+    removed = client.delete(url)
+    removed_again = client.delete(url)
+
+    assert removed.json() == removed_again.json() == {"liked": False, "loved": False, "like_count": 1}
+    photo.refresh_from_db()
+    assert photo.like_count == 1
