@@ -1,41 +1,74 @@
-import type { LeafletMouseEvent, Map as LeafletMap, Marker as LeafletMarker } from "leaflet";
-import { useEffect } from "react";
+import type { LeafletMouseEvent } from "leaflet";
+import { useEffect, useState } from "react";
 import { Marker, Polyline, useMap, useMapEvents } from "react-leaflet";
 
 import { BaseMap, type MapView } from "../../core/components/map/BaseMap";
-import { pinMarkerIcon } from "../../core/components/map/markerIcons";
+import { cameraMarkerIcon, pinMarkerIcon } from "../../core/components/map/markerIcons";
 import type { LatLon } from "../../core/geo";
+import cameraMarker from "../../core/icons/camera-marker.svg";
 
-// Bootstrap's $danger, the colour of the user's pin.
-const DIRECTION_LINE_COLOR = "#dc3545";
-const guessIcon = pinMarkerIcon("danger");
+// Bootstrap's $danger. Sparse dots follow the cursor; dense dots show a chosen direction.
+const DIRECTION_LINE = { color: "#dc3545", weight: 3, lineCap: "round" } as const;
+const FOLLOWING_DASHES = "1 10";
+const CHOSEN_DASHES = "1 5";
 const knownLocationIcon = pinMarkerIcon("success");
+
+export type PlacedPhoto = { location: LatLon; direction: LatLon | null };
 
 type GeotaggingMapProps = {
   initialView: MapView;
-  /** Where the user thinks the photo was taken. */
-  guess: LatLon | null;
-  /** A point in the direction the photographer faced. */
-  direction: LatLon | null;
-  /** A location already known from earlier geotags, if it should be shown. */
-  knownLocation: LatLon | null;
-  onMapClick?: (point: LatLon) => void;
-  onGuessMove: (point: LatLon) => void;
   onViewChange: (view: MapView) => void;
+  /** While placing, the camera stays at the centre and a click sets the view direction. */
+  placing: boolean;
+  /** A point in the direction the photographer faced, while placing. */
+  direction: LatLon | null;
+  onDirectionChange: (direction: LatLon | null) => void;
+  /** The user starts dragging the map, which moves the camera. */
+  onDragStart: () => void;
+  /** The saved location, shown once placing is done. */
+  placed: PlacedPhoto | null;
+  /** A location known from earlier geotags, if it should be shown. */
+  knownLocation: LatLon | null;
 };
 
-function MapEvents({
-  onMapClick,
+function toLatLon({ lat, lng }: { lat: number; lng: number }): LatLon {
+  return { lat, lon: lng };
+}
+
+type PlacingEventsProps = Pick<
+  GeotaggingMapProps,
+  "placing" | "direction" | "onDirectionChange" | "onDragStart" | "onViewChange"
+> & {
+  onCenterMove: (center: LatLon) => void;
+  onCursorMove: (cursor: LatLon | null) => void;
+};
+
+function PlacingEvents({
+  placing,
+  direction,
+  onDirectionChange,
+  onDragStart,
   onViewChange,
-}: Pick<GeotaggingMapProps, "onMapClick" | "onViewChange">) {
-  const map: LeafletMap = useMapEvents({
-    click: (event: LeafletMouseEvent) => {
-      const { lat, lng } = event.latlng.wrap();
-      onMapClick?.({ lat, lon: lng });
-    },
+  onCenterMove,
+  onCursorMove,
+}: PlacingEventsProps) {
+  const map = useMapEvents({
+    move: () => onCenterMove(toLatLon(map.getCenter())),
     moveend: () => {
       const center = map.getCenter();
       onViewChange({ center: [center.lat, center.lng], zoom: map.getZoom() });
+    },
+    dragstart: () => {
+      onCursorMove(null);
+      onDragStart();
+    },
+    mousemove: (event: LeafletMouseEvent) => onCursorMove(toLatLon(event.latlng.wrap())),
+    mouseout: () => onCursorMove(null),
+    // A click chooses the direction; another click lets the line follow the cursor again.
+    click: (event: LeafletMouseEvent) => {
+      if (placing) {
+        onDirectionChange(direction ? null : toLatLon(event.latlng.wrap()));
+      }
     },
   });
   return null;
@@ -50,52 +83,88 @@ function PanTo({ lat, lon }: LatLon) {
   return null;
 }
 
-/** The geotagging map: a click places the photo, a second click shows the view direction. */
+function DirectionLine({ from, to, chosen }: { from: LatLon; to: LatLon; chosen: boolean }) {
+  return (
+    <Polyline
+      positions={[
+        [from.lat, from.lon],
+        [to.lat, to.lon],
+      ]}
+      pathOptions={{ ...DIRECTION_LINE, dashArray: chosen ? CHOSEN_DASHES : FOLLOWING_DASHES }}
+      interactive={false}
+    />
+  );
+}
+
+/**
+ * The geotagging map, as in the legacy geotagger: the user drags the map until the camera in the
+ * middle is where the photo was taken, and clicks in the direction the photographer faced.
+ */
 export function GeotaggingMap({
   initialView,
-  guess,
-  direction,
-  knownLocation,
-  onMapClick,
-  onGuessMove,
   onViewChange,
+  placing,
+  direction,
+  onDirectionChange,
+  onDragStart,
+  placed,
+  knownLocation,
 }: GeotaggingMapProps) {
+  const [center, setCenter] = useState<LatLon>({
+    lat: initialView.center[0],
+    lon: initialView.center[1],
+  });
+  const [cursor, setCursor] = useState<LatLon | null>(null);
+  const lineEnd = direction ?? cursor;
+
   return (
-    <BaseMap view={initialView}>
-      <MapEvents onMapClick={onMapClick} onViewChange={onViewChange} />
-      {guess && (
-        <Marker
-          position={[guess.lat, guess.lon]}
-          icon={guessIcon}
-          title="Your location"
-          draggable={onMapClick !== undefined}
-          eventHandlers={{
-            dragend: (event) => {
-              const { lat, lng } = (event.target as LeafletMarker).getLatLng();
-              onGuessMove({ lat, lon: lng });
-            },
-          }}
+    <div className="position-relative h-100">
+      <BaseMap view={initialView} zoomAroundCenter={placing}>
+        <PlacingEvents
+          placing={placing}
+          direction={direction}
+          onDirectionChange={onDirectionChange}
+          onDragStart={onDragStart}
+          onViewChange={onViewChange}
+          onCenterMove={setCenter}
+          onCursorMove={setCursor}
+        />
+        {placing && lineEnd && (
+          <DirectionLine from={center} to={lineEnd} chosen={direction !== null} />
+        )}
+        {placed && (
+          <>
+            <Marker
+              position={[placed.location.lat, placed.location.lon]}
+              icon={cameraMarkerIcon}
+              title="Your location"
+            />
+            {placed.direction && (
+              <DirectionLine from={placed.location} to={placed.direction} chosen />
+            )}
+          </>
+        )}
+        {knownLocation && (
+          <>
+            <Marker
+              position={[knownLocation.lat, knownLocation.lon]}
+              icon={knownLocationIcon}
+              title="Current location"
+            />
+            <PanTo lat={knownLocation.lat} lon={knownLocation.lon} />
+          </>
+        )}
+      </BaseMap>
+      {placing && (
+        // The camera's arrow points at the centre of the map.
+        <img
+          src={cameraMarker}
+          alt=""
+          width={24}
+          height={33}
+          className="position-absolute bottom-50 start-50 translate-middle-x z-1 pe-none"
         />
       )}
-      {guess && direction && (
-        <Polyline
-          positions={[
-            [guess.lat, guess.lon],
-            [direction.lat, direction.lon],
-          ]}
-          pathOptions={{ color: DIRECTION_LINE_COLOR, weight: 3 }}
-        />
-      )}
-      {knownLocation && (
-        <>
-          <Marker
-            position={[knownLocation.lat, knownLocation.lon]}
-            icon={knownLocationIcon}
-            title="Current location"
-          />
-          <PanTo lat={knownLocation.lat} lon={knownLocation.lon} />
-        </>
-      )}
-    </BaseMap>
+    </div>
   );
 }

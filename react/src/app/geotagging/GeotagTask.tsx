@@ -11,7 +11,7 @@ import type {
 import { IiifImage } from "../../core/components/IiifImage";
 import type { MapView } from "../../core/components/map/BaseMap";
 import { bearing, type LatLon } from "../../core/geo";
-import { GeotaggingMap } from "./GeotaggingMap";
+import { GeotaggingMap, type PlacedPhoto } from "./GeotaggingMap";
 import styles from "./GeotaggingPage.module.css";
 import { useAddGeotag, useConfirmLocation, useDifficultyFeedback } from "./queries";
 
@@ -87,14 +87,17 @@ export function GeotagTask({
   isSkipping = false,
   onNext,
 }: GeotagTaskProps) {
-  const [guess, setGuess] = useState<LatLon | null>(null);
+  // The camera stays in the middle of the map, so its centre is the suggested location.
+  const [hasMoved, setHasMoved] = useState(false);
   const [direction, setDirection] = useState<LatLon | null>(null);
+  const [placed, setPlaced] = useState<PlacedPhoto | null>(null);
   const [showCurrentLocation, setShowCurrentLocation] = useState(false);
   const addGeotag = useAddGeotag(photo.id);
   const confirmLocation = useConfirmLocation(photo.id);
   const result = addGeotag.data;
   const isDone = result !== undefined || confirmLocation.isSuccess;
-  const azimuth = guess && direction ? bearing(guess, direction) : null;
+  const center = { lat: mapView.center[0], lon: mapView.center[1] };
+  const azimuth = direction ? bearing(center, direction) : null;
   const error = addGeotag.error ?? confirmLocation.error;
 
   const { lat, lon } = photo.work.location;
@@ -107,37 +110,30 @@ export function GeotagTask({
         ? currentLocation
         : null;
 
-  function handleMapClick(point: LatLon) {
-    if (guess) {
-      setDirection(point);
-    } else {
-      setGuess(point);
-    }
-  }
-
   function save() {
-    if (!guess) {
-      return;
-    }
-    addGeotag.mutate({
-      lat: guess.lat,
-      lon: guess.lon,
-      azimuth,
-      azimuth_line_end: direction,
-      origin,
-      type: "map",
-      map_type: "open_street_map",
-      zoom_level: Math.round(mapView.zoom),
-    });
+    const guess = { location: center, direction };
+    addGeotag.mutate(
+      {
+        lat: center.lat,
+        lon: center.lon,
+        azimuth,
+        azimuth_line_end: direction,
+        origin,
+        type: "map",
+        map_type: "open_street_map",
+        zoom_level: Math.round(mapView.zoom),
+      },
+      { onSuccess: () => setPlaced(guess) },
+    );
   }
 
   const date = photo.work.dating.text ?? photo.work.dating.date;
-  let instructions = "Click on the map where the photo was taken.";
-  if (guess) {
+  let instructions = "Drag the map until the camera is where the photo was taken.";
+  if (azimuth !== null) {
+    instructions = `The photographer faced ${azimuth}°. Click the map again to change the direction.`;
+  } else if (hasMoved) {
     instructions =
-      azimuth === null
-        ? "Click again to show the direction the photographer faced, or save. Drag the pin to move it."
-        : `The photographer faced ${azimuth}°. Click again to change the direction.`;
+      "Click the map in the direction the photographer faced, or save the location only.";
   }
 
   return (
@@ -199,20 +195,11 @@ export function GeotagTask({
                 <button
                   type="button"
                   className="btn btn-primary"
-                  disabled={!guess || addGeotag.isPending}
+                  disabled={!hasMoved || addGeotag.isPending}
                   onClick={save}
                 >
                   Save
                 </button>
-                {direction && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-secondary"
-                    onClick={() => setDirection(null)}
-                  >
-                    Remove direction
-                  </button>
-                )}
                 {onSkip && (
                   <button
                     type="button"
@@ -259,12 +246,16 @@ export function GeotagTask({
         <div className={styles.map}>
           <GeotaggingMap
             initialView={mapView}
-            guess={guess}
-            direction={direction}
-            knownLocation={knownLocation}
-            onMapClick={isDone ? undefined : handleMapClick}
-            onGuessMove={setGuess}
             onViewChange={onMapViewChange}
+            placing={!isDone}
+            direction={direction}
+            onDirectionChange={setDirection}
+            onDragStart={() => {
+              setHasMoved(true);
+              setDirection(null);
+            }}
+            placed={placed}
+            knownLocation={knownLocation}
           />
         </div>
       </div>

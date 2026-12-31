@@ -13,6 +13,8 @@ type BaseMapProps = {
   view: MapView;
   children?: ReactNode;
   className?: string;
+  /** Zoom around the centre instead of the cursor, for maps where the centre marks a location. */
+  zoomAroundCenter?: boolean;
 };
 
 /**
@@ -20,13 +22,21 @@ type BaseMapProps = {
  * panels. `view` is only the initial view. The map is its own stacking context (`z-0`), so
  * elements positioned over it only need `z-1`.
  */
-export function BaseMap({ view, children, className = "h-100 w-100 z-0" }: BaseMapProps) {
+export function BaseMap({
+  view,
+  children,
+  className = "h-100 w-100 z-0",
+  zoomAroundCenter = false,
+}: BaseMapProps) {
   return (
     <MapContainer
       center={view.center}
       zoom={view.zoom}
       maxZoom={MAX_ZOOM}
       zoomControl={false}
+      scrollWheelZoom={zoomAroundCenter ? "center" : true}
+      touchZoom={zoomAroundCenter ? "center" : true}
+      doubleClickZoom={zoomAroundCenter ? "center" : true}
       className={className}
     >
       <ZoomControl position="topright" />

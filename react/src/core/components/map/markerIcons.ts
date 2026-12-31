@@ -1,6 +1,7 @@
-import { divIcon, type DivIcon } from "leaflet";
+import { divIcon, icon as imageIcon, type DivIcon } from "leaflet";
 
 import { locationOnIcon, navigationIcon } from "../../icons/material";
+import cameraMarker from "../../icons/camera-marker.svg";
 import iconStyles from "../Icon.module.css";
 
 // The Icon component's mask as a DOM element, which Leaflet's divIcon takes. Setting the URL as a
@@ -70,3 +71,10 @@ export function pinMarkerIcon(color: "danger" | "success"): DivIcon {
     iconAnchor: [PIN_SIZE / 2, PIN_SIZE - 2],
   });
 }
+
+/** Where the user placed a photo: the legacy geotagger's camera, its arrow at the location. */
+export const cameraMarkerIcon = imageIcon({
+  iconUrl: cameraMarker,
+  iconSize: [24, 33],
+  iconAnchor: [12, 33],
+});

@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 import type { GeotagResult, NextPhotoToGeotag } from "../../core/api/generated/types.gen";
 import { photoDetail, session } from "../../test/fixtures";
@@ -35,16 +35,28 @@ const geotagResult: GeotagResult = {
   flip: null,
 };
 
-function clickMap(clientX: number, clientY: number) {
-  const map = document.querySelector(".leaflet-container");
+function mapElement(): HTMLElement {
+  const map = document.querySelector<HTMLElement>(".leaflet-container");
   if (!map) {
     throw new Error("The map is not shown.");
   }
-  fireEvent.click(map, { clientX, clientY });
+  return map;
+}
+
+// Leaflet drags on mouse events, which bubble from the map to the document where it listens.
+function dragMap(dx: number, dy: number) {
+  const map = mapElement();
+  const button = { button: 0, which: 1 };
+  fireEvent.mouseDown(map, { ...button, clientX: 400, clientY: 300 });
+  fireEvent.mouseMove(map, { ...button, clientX: 400 + dx, clientY: 300 + dy });
+  fireEvent.mouseUp(map, { ...button, clientX: 400 + dx, clientY: 300 + dy });
 }
 
 beforeEach(() => {
   document.cookie = "csrftoken=token-123";
+  // jsdom has no layout; Leaflet needs a map size to convert between pixels and coordinates.
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(600);
 });
 
 it("asks visitors to log in before geotagging", async () => {
@@ -85,15 +97,23 @@ it("geotags a photo with its view direction, takes feedback and shows the next p
   expect(screen.getByText("2 people have geotagged this photo.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
 
-  clickMap(0, 0);
-  expect(await screen.findByTitle("Your location")).toBeInTheDocument();
-  clickMap(10, 0);
+  dragMap(-50, 40);
   expect(
-    await screen.findByText("The photographer faced 90°. Click again to change the direction."),
+    await screen.findByText(
+      "Click the map in the direction the photographer faced, or save the location only.",
+    ),
+  ).toBeInTheDocument();
+  // East of the camera, which stays in the middle of the map.
+  fireEvent.click(mapElement(), { clientX: 600, clientY: 300 });
+  expect(
+    await screen.findByText(
+      "The photographer faced 90°. Click the map again to change the direction.",
+    ),
   ).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByText("You earned 30 points.")).toBeInTheDocument();
+  expect(screen.getByTitle("Your location")).toBeInTheDocument();
   expect(screen.getByText("Looks right!")).toBeInTheDocument();
   expect(screen.getByText("3 people have geotagged this photo.")).toBeInTheDocument();
   expect(geotags).toEqual([
@@ -102,8 +122,9 @@ it("geotags a photo with its view direction, takes feedback and shows the next p
       type: "map",
       map_type: "open_street_map",
       azimuth: 90,
-      lat: expect.any(Number),
-      lon: expect.any(Number),
+      // Dragging the map left and down moved the camera east and north of the start.
+      lat: expect.toSatisfy((lat: number) => lat > 58.6),
+      lon: expect.toSatisfy((lon: number) => lon > 25),
       azimuth_line_end: { lat: expect.any(Number), lon: expect.any(Number) },
     }),
   ]);
