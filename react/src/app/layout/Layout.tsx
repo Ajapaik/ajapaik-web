@@ -2,7 +2,12 @@ import { NavLink, Outlet, useLocation, useNavigate, useSearchParams } from "reac
 
 import { Icon } from "../../core/components/Icon";
 import { SearchBox } from "../../core/components/SearchBox";
-import { photoAlbumIcon, photoLibraryIcon } from "../../core/icons/material";
+import {
+  addLocationIcon,
+  mapIcon,
+  photoAlbumIcon,
+  photoLibraryIcon,
+} from "../../core/icons/material";
 import { withParams } from "../../core/searchParams";
 import { LoginModalProvider } from "../auth/LoginModalProvider";
 import { UserMenu } from "../auth/UserMenu";
@@ -61,6 +66,18 @@ export function Layout() {
                 <NavLink to="/photos" className={navLinkClass}>
                   <Icon src={photoLibraryIcon} size={20} />
                   Photos
+                </NavLink>
+              </li>
+              <li className="nav-item">
+                <NavLink to="/map" className={navLinkClass}>
+                  <Icon src={mapIcon} size={20} />
+                  Map
+                </NavLink>
+              </li>
+              <li className="nav-item">
+                <NavLink to="/geotag" className={navLinkClass}>
+                  <Icon src={addLocationIcon} size={20} />
+                  Geotag
                 </NavLink>
               </li>
             </ul>

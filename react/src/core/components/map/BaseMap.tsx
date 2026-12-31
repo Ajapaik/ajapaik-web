@@ -1,0 +1,30 @@
+import type { LatLngTuple } from "leaflet";
+import type { ReactNode } from "react";
+import { MapContainer, TileLayer } from "react-leaflet";
+
+export type MapView = { center: LatLngTuple; zoom: number };
+
+/** Estonia, where most of Ajapaik's photos are. */
+export const DEFAULT_MAP_VIEW: MapView = { center: [58.6, 25.0], zoom: 7 };
+
+const MAX_ZOOM = 19;
+
+type BaseMapProps = {
+  view: MapView;
+  children?: ReactNode;
+  className?: string;
+};
+
+/** A Leaflet map with OpenStreetMap tiles. `view` is only the initial view. */
+export function BaseMap({ view, children, className = "h-100 w-100" }: BaseMapProps) {
+  return (
+    <MapContainer center={view.center} zoom={view.zoom} maxZoom={MAX_ZOOM} className={className}>
+      <TileLayer
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        maxZoom={MAX_ZOOM}
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      />
+      {children}
+    </MapContainer>
+  );
+}

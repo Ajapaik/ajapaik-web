@@ -1,0 +1,11 @@
+.map {
+  height: 60vh;
+}
+
+@media (min-width: 992px) {
+  /* The map and the photo list fill the window below the header. */
+  .map,
+  .panel {
+    height: calc(100vh - 3.75rem);
+  }
+}

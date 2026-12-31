@@ -32,7 +32,7 @@ export function PhotoCard({ photo }: { photo: GalleryPhoto }) {
   const rephotos = photo.stats.rephoto_count;
   return (
     <Link
-      to={{ pathname: `/photos/${photo.id}`, search }}
+      to={{ pathname: String(photo.id), search }}
       className="d-block h-100 bg-dark text-white text-decoration-none"
     >
       <IiifImage
