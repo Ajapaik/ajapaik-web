@@ -52,6 +52,15 @@ function dragMap(dx: number, dy: number) {
   fireEvent.mouseUp(map, { ...button, clientX: 400 + dx, clientY: 300 + dy });
 }
 
+// A real click starts with a mousedown, which tells Leaflet that it is not the end of a drag.
+function clickMap(clientX: number, clientY: number) {
+  const map = mapElement();
+  const point = { button: 0, which: 1, clientX, clientY };
+  fireEvent.mouseDown(map, point);
+  fireEvent.mouseUp(map, point);
+  fireEvent.click(map, point);
+}
+
 beforeEach(() => {
   document.cookie = "csrftoken=token-123";
   // jsdom has no layout; Leaflet needs a map size to convert between pixels and coordinates.
@@ -103,11 +112,11 @@ it("geotags a photo with its view direction, takes feedback and shows the next p
       "Click the map in the direction the photographer faced, or save the location only.",
     ),
   ).toBeInTheDocument();
-  // East of the camera, which stays in the middle of the map.
-  fireEvent.click(mapElement(), { clientX: 600, clientY: 300 });
+  // North of the camera, which stays in the middle of the map.
+  clickMap(400, 100);
   expect(
     await screen.findByText(
-      "The photographer faced 90°. Click the map again to change the direction.",
+      "The photographer faced 0°. Click the map again to change the direction.",
     ),
   ).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -121,7 +130,7 @@ it("geotags a photo with its view direction, takes feedback and shows the next p
       origin: "game",
       type: "map",
       map_type: "open_street_map",
-      azimuth: 90,
+      azimuth: 0,
       // Dragging the map left and down moved the camera east and north of the start.
       lat: expect.toSatisfy((lat: number) => lat > 58.6),
       lon: expect.toSatisfy((lon: number) => lon > 25),
