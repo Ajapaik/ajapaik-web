@@ -15,7 +15,9 @@ it("shows an album's photos and opens a photo with its texts over the gallery", 
   const router = renderApp("/photos?album=5");
 
   expect(await screen.findByRole("heading", { name: "Tartu" })).toBeInTheDocument();
-  expect(requests[0]?.searchParams.get("album")).toBe("5");
+  expect(
+    requests.find((url) => url.pathname === "/api/v2/photos/")?.searchParams.get("album"),
+  ).toBe("5");
   await userEvent.click(screen.getByRole("link", { name: /Town hall square/ }));
 
   const dialog = await screen.findByRole("dialog", { name: "Town hall square in winter" });

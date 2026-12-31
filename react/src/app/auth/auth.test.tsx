@@ -38,9 +38,11 @@ function mockAuthApi() {
 
 async function logIn(password: string) {
   const dialog = await screen.findByRole("dialog", { name: "Log in" });
+  const emailInput = within(dialog).getByLabelText("E-mail address");
   const passwordInput = within(dialog).getByLabelText("Password");
+  await userEvent.clear(emailInput);
   await userEvent.clear(passwordInput);
-  await userEvent.type(within(dialog).getByLabelText("E-mail address"), "mari@example.com");
+  await userEvent.type(emailInput, "mari@example.com");
   await userEvent.type(passwordInput, password);
   await userEvent.click(within(dialog).getByRole("button", { name: "Log in" }));
   return dialog;
