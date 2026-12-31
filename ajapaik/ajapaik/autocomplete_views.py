@@ -35,6 +35,7 @@ from ajapaik.ajapaik_face_recognition.models import (
     FaceRecognitionRectangleSubjectDataSuggestion,
     FaceRecognitionUserSuggestion,
 )
+from ajapaik.ajapaik_face_recognition.services import search_people
 from ajapaik.ajapaik_object_recognition.models import (
     ObjectAnnotationClass,
     ObjectAnnotationFeedback,
@@ -438,22 +439,7 @@ class SubjectAlbumAutocomplete(autocomplete.Select2QuerySetView):
         if not self.request.user.is_authenticated:
             return Album.objects.none()
 
-        qs = Album.objects.filter(atype=Album.PERSON)
-
-        if self.q:
-            qs = qs.filter(
-                Q(name__icontains=self.q)
-                | Q(name_et__icontains=self.q)
-                | Q(name_en__icontains=self.q)
-                | Q(name_ru__icontains=self.q)
-                | Q(name_fi__icontains=self.q)
-                | Q(name_sv__icontains=self.q)
-                | Q(name_nl__icontains=self.q)
-                | Q(name_de__icontains=self.q)
-                | Q(name_no__icontains=self.q)
-                | Q(name_lv__icontains=self.q)
-                | Q(name_lt__icontains=self.q)
-            )
+        qs = search_people(self.q)
         for q in qs:
             if q.gender is not None and q.gender > -1:
                 q.name = f"{q.name};{q.gender!s}"

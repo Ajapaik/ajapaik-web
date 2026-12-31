@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 from allauth.account import app_settings as account_settings
 from allauth.account.adapter import get_adapter
@@ -10,11 +10,27 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth.models import AbstractBaseUser, AnonymousUser, User
 from django.db import transaction
+from django.db.models import Sum
 from django.http import HttpRequest
 from django.utils.translation import get_language
 
 from ajapaik.ajapaik.decorators import _is_registered_user
-from ajapaik.ajapaik.models import Profile
+from ajapaik.ajapaik.models import (
+    Dating,
+    GeoTag,
+    ImageSimilaritySuggestion,
+    MyXtdComment,
+    Photo,
+    PhotoLike,
+    PhotoSceneSuggestion,
+    PhotoViewpointElevationSuggestion,
+    Profile,
+    ProfileDisplayNameChange,
+    ProfileMergeToken,
+    Transcription,
+)
+from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
+from ajapaik.ajapaik_object_recognition.models import ObjectDetectionAnnotation
 
 
 @dataclass(frozen=True)
@@ -42,6 +58,16 @@ class NewAccount:
     last_name: str
     password: str
     captcha: str = ""
+
+
+@dataclass(frozen=True)
+class ProfileSettingsChanges:
+    """Settings to change; ``None`` leaves a setting unchanged."""
+
+    display_name: str | None = None
+    preferred_language: str | None = None
+    newsletter_consent: bool | None = None
+    wikimedia_commons_rephoto_upload_consent: bool | None = None
 
 
 class AccountFormInvalid(Exception):
@@ -122,3 +148,134 @@ def request_password_reset(request: HttpRequest, email: str) -> None:
     form = ResetPasswordForm(data={"email": email})
     if form.is_valid():
         form.save(request)
+
+
+def update_profile_settings(profile: Profile, changes: ProfileSettingsChanges) -> Profile:
+    """Apply ``changes`` to ``profile``. Display name changes are also recorded in their history."""
+    changed_fields = [field.name for field in fields(changes) if getattr(changes, field.name) is not None]
+    if not changed_fields:
+        return profile
+    with transaction.atomic():
+        for field_name in changed_fields:
+            setattr(profile, field_name, getattr(changes, field_name))
+        profile.save(update_fields=[*changed_fields, "modified"])
+        if changes.display_name is not None:
+            ProfileDisplayNameChange.objects.create(profile=profile, display_name=changes.display_name)
+    return profile
+
+
+@dataclass(frozen=True)
+class ProfileContributions:
+    """What a user has contributed; most counts are of distinct photos."""
+
+    commented_photos: int
+    uploaded_photos: int
+    dated_photos: int
+    face_annotations: int
+    face_annotated_photos: int
+    geotagged_photos: int
+    confirmed_photo_locations: int
+    object_annotations: int
+    object_annotated_photos: int
+    liked_photos: int
+    categorized_photos: int
+    rephotos: int
+    rephotographed_photos: int
+    similar_photo_suggestions: int
+    transcribed_photos: int
+
+    @property
+    def action_count(self) -> int:
+        """All contributions as the profile page counts them; a rephoto counts twice."""
+        return (
+            self.commented_photos
+            + self.transcribed_photos
+            + self.object_annotations
+            + self.face_annotations
+            + self.uploaded_photos
+            + self.geotagged_photos
+            + 2 * self.rephotos
+            + self.dated_photos
+            + self.similar_photo_suggestions
+            + self.confirmed_photo_locations
+            + self.liked_photos
+            + self.categorized_photos
+        )
+
+
+def get_merged_profile_id(profile_id: int) -> int | None:
+    """The profile that ``profile_id`` was merged into, if it was."""
+    token = (
+        ProfileMergeToken.objects.filter(source_profile_id=profile_id, used__isnull=False).order_by("used").first()
+    )
+    return token.target_profile_id if token is not None else None
+
+
+def get_profile_points(profile: Profile) -> int:
+    return profile.points.aggregate(total=Sum("points"))["total"] or 0
+
+
+def get_profile_contributions(profile: Profile) -> ProfileContributions:
+    if profile.user.is_anonymous:
+        commented_photos = 0
+    else:
+        commented_photos = (
+            MyXtdComment.objects.filter(is_removed=False, user_id=profile.id)
+            .order_by("object_pk")
+            .distinct("object_pk")
+            .count()
+        )
+    geotags = GeoTag.objects.filter(user_id=profile.id)
+    rephotos = Photo.objects.filter(user_id=profile.id, rephoto_of__isnull=False)
+    face_annotations = FaceRecognitionRectangle.objects.filter(user_id=profile.id)
+    object_annotations = ObjectDetectionAnnotation.objects.filter(user_id=profile.id)
+    viewpoint_elevation_photo_ids = (
+        PhotoViewpointElevationSuggestion.objects.filter(proposer_id=profile.id)
+        .distinct("photo")
+        .values_list("photo_id", flat=True)
+    )
+    # A photo with both a scene and a viewpoint elevation suggestion is counted once.
+    scene_photo_count = (
+        PhotoSceneSuggestion.objects.filter(proposer_id=profile.id)
+        .distinct("photo")
+        .exclude(photo_id__in=viewpoint_elevation_photo_ids)
+        .count()
+    )
+    return ProfileContributions(
+        commented_photos=commented_photos,
+        uploaded_photos=Photo.objects.filter(user_id=profile.id, rephoto_of__isnull=True).count(),
+        dated_photos=Dating.objects.filter(profile_id=profile.id).distinct("photo").count(),
+        face_annotations=face_annotations.count(),
+        face_annotated_photos=face_annotations.distinct("photo").count(),
+        geotagged_photos=geotags.exclude(type=GeoTag.CONFIRMATION).distinct("photo").count(),
+        confirmed_photo_locations=geotags.filter(type=GeoTag.CONFIRMATION).distinct("photo").count(),
+        object_annotations=object_annotations.count(),
+        object_annotated_photos=object_annotations.distinct("photo").count(),
+        liked_photos=PhotoLike.objects.filter(profile_id=profile.id).distinct("photo").count(),
+        categorized_photos=scene_photo_count + len(viewpoint_elevation_photo_ids),
+        rephotos=rephotos.count(),
+        rephotographed_photos=rephotos.order_by("rephoto_of_id").distinct("rephoto_of_id").count(),
+        similar_photo_suggestions=ImageSimilaritySuggestion.objects.filter(proposer=profile)
+        .distinct("image_similarity")
+        .count(),
+        transcribed_photos=Transcription.objects.filter(user=profile).distinct("photo").count(),
+    )
+
+
+@dataclass(frozen=True)
+class ProfileSummary:
+    profile: Profile
+    points: int
+    contributions: ProfileContributions
+
+
+def get_profile_summary(profile_id: int) -> ProfileSummary | None:
+    """The public profile page of a user, or of the profile it was merged into; None if not found."""
+    profile_id = get_merged_profile_id(profile_id) or profile_id
+    profile = Profile.objects.select_related("user").filter(pk=profile_id).first()
+    if profile is None:
+        return None
+    return ProfileSummary(
+        profile=profile, points=get_profile_points(profile), contributions=get_profile_contributions(profile)
+    )
+

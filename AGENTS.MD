@@ -20,6 +20,7 @@ This is a direction, not an instruction to migrate existing code as part of unre
 - Make the smallest reasonable change that solves the requested problem.
 - Preserve existing behavior unless explicitly asked to change it.
 - Follow existing project conventions.
+- Use descriptive variable names that communicate their purpose. Avoid single-letter names like `c`; use `count` or `category` when that is what the variable represents.
 - Avoid unrelated refactoring, cleanup, renaming, or formatting.
 - Avoid introducing unnecessary abstractions.
 - Do not introduce dependencies, tooling, or architectural changes without explicit approval.
@@ -85,6 +86,9 @@ When modifications are explicitly authorized:
 ## Backend and API development
 
 Use type hints for all new Python code to prepare for a future static type checker.
+Avoid complex tuple return types, especially when several values have the same type. Prefer a named type with
+descriptive fields so callers don't have to rely on position. For example, a `page_params()` helper should return
+a `PageParams` dataclass with fields such as `page_size`, `current_page`, and `max_page`, rather than a tuple of integers.
 
 For explicitly requested API development, prefer Django REST Framework.
 
@@ -102,6 +106,11 @@ For explicitly requested API development, prefer Django REST Framework.
 - Add focused tests for new or changed behavior.
 
 Do not replace existing Django views with API endpoints unless migration is part of the requested task.
+
+When adding API endpoints or rewriting legacy functionality as an API, avoid relying on business logic hidden
+in Django model `save()` overrides. Prefer calling the required logic explicitly before or after saving, as
+appropriate, and preserve existing behavior for legacy callers. Phase out complex `save()` logic incrementally:
+move only the logic needed for the API work at hand, and leave unrelated overrides alone.
 
 ### Serializers and dataclasses
 

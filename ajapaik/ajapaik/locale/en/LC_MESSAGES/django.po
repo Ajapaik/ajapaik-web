@@ -3180,3 +3180,75 @@ msgstr "You have already confirmed this dating."
 
 msgid "Please verify your e-mail address. We have sent you a verification link."
 msgstr "Please verify your e-mail address. We have sent you a verification link."
+
+msgid "This photo has no location to confirm."
+msgstr "This photo has no location to confirm."
+
+msgid "You have already confirmed this location."
+msgstr "You have already confirmed this location."
+
+msgid "You can only reply to a top-level comment of this photo."
+msgstr "You can only reply to a top-level comment of this photo."
+
+msgid "You can only change your own comments."
+msgstr "You can only change your own comments."
+
+msgid "Give both latitude and longitude, or neither."
+msgstr "Give both latitude and longitude, or neither."
+
+
+msgid "Wikidata has no item with this id."
+msgstr "Wikidata has no item with this id."
+
+msgid "Wikidata is not available. Please try again later."
+msgstr "Wikidata is not available. Please try again later."
+
+msgid "You can only change the label of your own object within 24 hours of adding it."
+msgstr "You can only change the label of your own object within 24 hours of adding it."
+
+msgid "An external service is not available. Please try again later."
+msgstr "An external service is not available. Please try again later."
+
+msgid "x2 and y2 must be greater than x1 and y1."
+msgstr "x2 and y2 must be greater than x1 and y1."
+
+msgid "Give subject_id, subject_data or both."
+msgstr "Give subject_id, subject_data or both."
+
+msgid "Give scene, viewpoint_elevation or both."
+msgstr "Give scene, viewpoint_elevation or both."
+
+msgid "Give flip, invert, rotation or any of them together."
+msgstr "Give flip, invert, rotation or any of them together."
+
+msgid "The south-west corner must be south and west of the north-east corner."
+msgstr "The south-west corner must be south and west of the north-east corner."
+
+#, python-format
+msgid "Unknown photo ids: %(ids)s"
+msgstr "Unknown photo ids: %(ids)s"
+
+msgid "Give add, remove or both."
+msgstr "Give add, remove or both."
+
+#, python-format
+msgid "You cannot add photos to these albums: %(ids)s"
+msgstr "You cannot add photos to these albums: %(ids)s"
+
+msgid "You have already confirmed this transcription."
+msgstr "You have already confirmed this transcription."
+
+msgid "Give an album or an area, not both."
+msgstr "Give an album or an area, not both."
+
+msgid "Geotag the photo before rating how much its location has changed."
+msgstr "Geotag the photo before rating how much its location has changed."
+
+msgid "Choose a licence, unless you are the author."
+msgstr "Choose a licence, unless you are the author."
+
+msgid "Give at least two different photos."
+msgstr "Give at least two different photos."
+
+msgid "The video has no frame at this time."
+msgstr "The video has no frame at this time."

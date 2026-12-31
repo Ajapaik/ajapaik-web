@@ -7,7 +7,6 @@ from allauth.socialaccount.forms import DisconnectForm
 from allauth.socialaccount.models import SocialAccount
 from allauth.socialaccount.views import ConnectionsView
 from django.contrib.auth.mixins import LoginRequiredMixin
-from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils.translation import gettext as _
@@ -18,156 +17,49 @@ from ajapaik.ajapaik.decorators import (
 )
 from ajapaik.ajapaik.forms import RephotoUploadSettingsForm
 from ajapaik.ajapaik.models import (
-    Dating,
-    GeoTag,
-    ImageSimilaritySuggestion,
-    MyXtdComment,
-    Photo,
-    PhotoLike,
-    PhotoSceneSuggestion,
-    PhotoViewpointElevationSuggestion,
     Profile,
     ProfileMergeToken,
-    Transcription,
 )
-from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
-from ajapaik.ajapaik_object_recognition.models import ObjectDetectionAnnotation
 from ajapaik.ajapaik_profile.forms import ChangeDisplayNameForm, UserSettingsForm
+from ajapaik.ajapaik_profile.services import (
+    get_merged_profile_id,
+    get_profile_contributions,
+    get_profile_points,
+)
 
 
 def user(request, user_id):
-    token = (
-        ProfileMergeToken.objects.filter(source_profile_id=user_id, used__isnull=False)
-        .order_by("used")
-        .first()
-    )
-
-    if token is not None and token.target_profile is not None:
-        return redirect("user", user_id=token.target_profile_id)
+    merged_profile_id = get_merged_profile_id(user_id)
+    if merged_profile_id is not None:
+        return redirect("user", user_id=merged_profile_id)
 
     current_profile = request.get_user().profile
     profile = get_object_or_404(Profile, pk=user_id)
     is_current_user = _is_registered_user(request.user) and current_profile == profile
-    if profile.user.is_anonymous:
-        commented_pictures_count = 0
-    else:
-        commented_pictures_count = (
-            MyXtdComment.objects.filter(is_removed=False, user_id=profile.id)
-            .order_by("object_pk")
-            .distinct("object_pk")
-            .count()
-        )
-
-    curated_pictures_count = Photo.objects.filter(
-        user_id=profile.id, rephoto_of__isnull=True
-    ).count()
-    datings_count = (
-        Dating.objects.filter(profile_id=profile.id).distinct("photo").count()
-    )
-    face_annotations_count = FaceRecognitionRectangle.objects.filter(
-        user_id=profile.id
-    ).count()
-    face_annotations_pictures_count = (
-        FaceRecognitionRectangle.objects.filter(user_id=profile.id)
-        .distinct("photo")
-        .count()
-    )
-    geotags_count = (
-        GeoTag.objects.filter(user_id=profile.id)
-        .exclude(type=GeoTag.CONFIRMATION)
-        .distinct("photo")
-        .count()
-    )
-    geotag_confirmations_count = (
-        GeoTag.objects.filter(user_id=profile.id, type=GeoTag.CONFIRMATION)
-        .distinct("photo")
-        .count()
-    )
-    object_annotations_count = ObjectDetectionAnnotation.objects.filter(
-        user_id=profile.id
-    ).count()
-    object_annotations_pictures_count = (
-        ObjectDetectionAnnotation.objects.filter(user_id=profile.id)
-        .distinct("photo")
-        .count()
-    )
-    photolikes_count = (
-        PhotoLike.objects.filter(profile_id=profile.id).distinct("photo").count()
-    )
-    rephoto_count = Photo.objects.filter(
-        user_id=profile.id, rephoto_of__isnull=False
-    ).count()
-    rephotographed_pictures_count = (
-        Photo.objects.filter(user_id=profile.id, rephoto_of__isnull=False)
-        .order_by("rephoto_of_id")
-        .distinct("rephoto_of_id")
-        .count()
-    )
-    similar_pictures_count = (
-        ImageSimilaritySuggestion.objects.filter(proposer=profile)
-        .distinct("image_similarity")
-        .count()
-    )
-    transcriptions_count = (
-        Transcription.objects.filter(user=profile).distinct("photo").count()
-    )
-
-    photo_viewpoint_elevation_suggestions_ids = (
-        PhotoViewpointElevationSuggestion.objects.filter(proposer_id=profile.id)
-        .distinct("photo")
-        .values_list("photo_id", flat=True)
-    )
-    photo_scene_suggestions_count = (
-        PhotoSceneSuggestion.objects.filter(proposer_id=profile.id)
-        .distinct("photo")
-        .exclude(photo_id__in=photo_viewpoint_elevation_suggestions_ids)
-        .count()
-    )
-
-    action_count = (
-        commented_pictures_count
-        + transcriptions_count
-        + object_annotations_count
-        + face_annotations_count
-        + curated_pictures_count
-        + geotags_count
-        + rephoto_count
-        + rephoto_count
-        + datings_count
-        + similar_pictures_count
-        + geotag_confirmations_count
-        + photolikes_count
-        + photo_scene_suggestions_count
-        + len(photo_viewpoint_elevation_suggestions_ids)
-    )
-
-    user_points = profile.points.aggregate(user_points=Sum("points"))["user_points"]
-    if user_points is None:
-        user_points = 0
+    contributions = get_profile_contributions(profile)
 
     context = {
-        "actions": action_count,
-        "commented_pictures": commented_pictures_count,
-        "curated_pictures": curated_pictures_count,
-        "datings": datings_count,
-        "face_annotations": face_annotations_count,
-        "face_annotations_pictures": face_annotations_pictures_count,
+        "actions": contributions.action_count,
+        "commented_pictures": contributions.commented_photos,
+        "curated_pictures": contributions.uploaded_photos,
+        "datings": contributions.dated_photos,
+        "face_annotations": contributions.face_annotations,
+        "face_annotations_pictures": contributions.face_annotated_photos,
         "favorites_link": "/?order1=time&order2=added&page=1&myLikes=1",
-        "geotag_confirmations": geotag_confirmations_count,
-        "geotagged_pictures": geotags_count,
+        "geotag_confirmations": contributions.confirmed_photo_locations,
+        "geotagged_pictures": contributions.geotagged_photos,
         "is_current_user": is_current_user,
-        "object_annotations": object_annotations_count,
-        "object_annotations_pictures": object_annotations_pictures_count,
-        "photo_likes": photolikes_count,
-        "photo_suggestions": photo_scene_suggestions_count
-        + len(photo_viewpoint_elevation_suggestions_ids),
+        "object_annotations": contributions.object_annotations,
+        "object_annotations_pictures": contributions.object_annotated_photos,
+        "photo_likes": contributions.liked_photos,
+        "photo_suggestions": contributions.categorized_photos,
         "profile": profile,
-        "rephotographed_pictures": rephotographed_pictures_count,
+        "rephotographed_pictures": contributions.rephotographed_photos,
         "rephotos_link": f"/photos/?rephotosBy={profile.user_id!s}&order1=time&order2=rephotos",
-        "rephotos": rephoto_count,
-        "similar_pictures": similar_pictures_count,
-        "transcriptions": transcriptions_count,
-        "user_points": user_points,
+        "rephotos": contributions.rephotos,
+        "similar_pictures": contributions.similar_photo_suggestions,
+        "transcriptions": contributions.transcribed_photos,
+        "user_points": get_profile_points(profile),
     }
 
     return render(request, "user/user.html", context)

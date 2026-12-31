@@ -158,6 +158,33 @@ def test_v2_update_my_album_replaces_fields_and_validates_parent(mock_index: Any
 
 
 @pytest.mark.django_db
+@patch("ajapaik.ajapaik.models.connections")
+def test_v2_create_my_album_with_parent_and_location(mock_connections: Any) -> None:
+    user = _make_user("v2_creator")
+    other = _make_user("v2_closed_owner")
+    parent = _make_album(other, "Open parent", open=True)
+    closed = _make_album(other, "Closed", is_public=True, open=False)
+    client = _client_for(user)
+
+    response = client.post(
+        MY_ALBUMS_URL,
+        {"name": "Grandma", "type": "person", "parent_album_id": parent.id, "area_lat": 58.38, "area_lng": 26.72},
+        format="json",
+    )
+
+    assert response.status_code == 201, response.data
+    album = Album.objects.get(pk=response.data["id"])
+    assert (album.profile_id, album.atype, album.subalbum_of_id, album.is_public) == (
+        user.profile.id, Album.PERSON, parent.id, False
+    )
+    assert (album.geography.y, album.geography.x) == (58.38, 26.72)
+    assert response.data["parent_album_name"] == "Open parent"
+    assert client.post(MY_ALBUMS_URL, {"name": "x", "parent_album_id": closed.id}, format="json").status_code == 400
+    assert client.post(MY_ALBUMS_URL, {"name": "x", "type": "auto"}, format="json").status_code == 400
+    assert _client_for(user).get(MY_ALBUMS_URL).data["results"][0]["name"] == "Grandma"
+
+
+@pytest.mark.django_db
 def test_v2_csv_import_requires_csv_uploaders_group() -> None:
     superuser = User.objects.create_superuser(
         username="v2_admin", email="admin@example.com", password=get_random_string(16)
@@ -275,6 +302,13 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
     paths = yaml.safe_load(schema_file.read_text(encoding="utf-8"))["paths"]
     assert set(paths) == {
         "/api/v2/me/",
+        "/api/v2/me/settings/",
+        "/api/v2/me/photo-selection/",
+        "/api/v2/me/photo-selection/photos/",
+        "/api/v2/auth/login/",
+        "/api/v2/auth/logout/",
+        "/api/v2/auth/registrations/",
+        "/api/v2/auth/password-resets/",
         "/api/v2/curator/my-albums/",
         "/api/v2/curator/my-albums/{album_id}/",
         "/api/v2/curator/my-imports/",
@@ -283,8 +317,46 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
         "/api/v2/curator/search/",
         "/api/v2/curator/uploads/",
         "/api/v2/csv-imports/",
+        "/api/v2/photos/",
+        "/api/v2/map/photos/",
+        "/api/v2/statistics/",
+        "/api/v2/photos/{photo_id}/",
+        "/api/v2/photos/{photo_id}/like/",
+        "/api/v2/photos/{photo_id}/rephotos/",
         "/api/v2/photos/{photo_id}/datings/",
         "/api/v2/datings/{dating_id}/confirmations/",
+        "/api/v2/photos/{photo_id}/geotags/",
+        "/api/v2/photos/{photo_id}/geotag-confirmations/",
+        "/api/v2/geotagging/next-photo/",
+        "/api/v2/users/{user_id}/",
+        "/api/v2/photos/{photo_id}/similar-photos/",
+        "/api/v2/similar-photo-pairs/next/",
+        "/api/v2/photo-similarities/",
+        "/api/v2/videos/{video_id}/",
+        "/api/v2/videos/{video_id}/stills/",
+        "/api/v2/photos/{photo_id}/geotagging/",
+        "/api/v2/photos/{photo_id}/geotagging-skips/",
+        "/api/v2/photos/{photo_id}/difficulty-feedback/",
+        "/api/v2/photos/{photo_id}/comments/",
+        "/api/v2/comments/{comment_id}/",
+        "/api/v2/comments/{comment_id}/reaction/",
+        "/api/v2/albums/",
+        "/api/v2/albums/{album_id}/",
+        "/api/v2/album-photo-additions/",
+        "/api/v2/albums/{album_id}/leaderboard/",
+        "/api/v2/leaderboard/",
+        "/api/v2/photos/{photo_id}/annotations/",
+        "/api/v2/photos/{photo_id}/face-annotations/",
+        "/api/v2/face-annotations/{annotation_id}/",
+        "/api/v2/face-annotations/{annotation_id}/feedback/",
+        "/api/v2/photos/{photo_id}/object-annotations/",
+        "/api/v2/object-annotations/{annotation_id}/",
+        "/api/v2/object-annotations/{annotation_id}/feedback/",
+        "/api/v2/people/",
+        "/api/v2/photos/{photo_id}/transcriptions/",
+        "/api/v2/transcriptions/{transcription_id}/confirmations/",
+        "/api/v2/photos/{photo_id}/categories/",
+        "/api/v2/photos/{photo_id}/transformations/",
     }
 
 

@@ -8,7 +8,7 @@ from rest_framework_dataclasses.serializers import DataclassSerializer
 
 from ajapaik.ajapaik.forms import CuratorPhotoUploadForm
 from ajapaik.ajapaik.models import Album
-from ajapaik.ajapaik_curator.services import CuratorSearchParams, get_selectable_albums
+from ajapaik.ajapaik_curator.services import CuratorAlbumChanges, CuratorSearchParams, get_selectable_albums
 from ajapaik.ajapaik_curator.uploads import CuratorUploadPhoto, CuratorUploadResult
 
 
@@ -152,6 +152,25 @@ class CuratorAlbumUpdateSerializer(serializers.Serializer):
     area_lng = serializers.FloatField(
         min_value=-180, max_value=180, allow_null=True, default=None
     )
+
+
+CREATABLE_ALBUM_TYPE_NAMES = {Album.CURATED: "curated", Album.PERSON: "person"}
+
+
+class CuratorAlbumCreateSerializer(CuratorAlbumUpdateSerializer):
+    type = serializers.ChoiceField(
+        choices=list(CREATABLE_ALBUM_TYPE_NAMES.values()),
+        default="curated",
+        help_text="A person album collects photos of one person; a curated album anything else.",
+    )
+
+    def to_album_type(self) -> int:
+        name = self.validated_data["type"]
+        return next(atype for atype, each in CREATABLE_ALBUM_TYPE_NAMES.items() if each == name)
+
+    def to_changes(self) -> CuratorAlbumChanges:
+        data = {key: value for key, value in self.validated_data.items() if key != "type"}
+        return CuratorAlbumChanges(**data)
 
 
 class CuratorAlbumUpdateResultSerializer(serializers.Serializer):

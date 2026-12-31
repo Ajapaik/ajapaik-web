@@ -1,0 +1,6325 @@
+openapi: 3.0.3
+info:
+  title: Ajapaik API
+  version: 2.0.0
+paths:
+  /api/v2/album-photo-additions/:
+    post:
+      operationId: album_photo_additions_create
+      description: Add photos to albums, for example the photo selection; earns re-curation
+        points for each new link.
+      tags:
+      - album-photo-additions
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AlbumPhotoAdditionRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AlbumPhotoAdditionRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AlbumPhotoAdditionRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPhotoAdditions'
+          description: ''
+  /api/v2/albums/:
+    get:
+      operationId: albums_list
+      description: Albums listed on the front page, newest first.
+      parameters:
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+      - in: query
+        name: q
+        schema:
+          type: string
+          minLength: 1
+          default: ''
+          maxLength: 255
+      - in: query
+        name: type
+        schema:
+          enum:
+          - person
+          - collection
+          - film
+          type: string
+          minLength: 1
+        description: |-
+          Only albums of this type; by default public curated, collection and person albums.
+
+          * `person` - person
+          * `collection` - collection
+          * `film` - film
+      tags:
+      - albums
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumPage'
+          description: ''
+  /api/v2/albums/{album_id}/:
+    get:
+      operationId: albums_retrieve
+      description: |-
+        A curated, collection or person album with its statistics. Its photos are listed by ``/photos/?album=``.
+
+        Private albums are only shown to their owner, staff and superusers; others get 404.
+      parameters:
+      - in: path
+        name: album_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - albums
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumDetail'
+          description: ''
+  /api/v2/albums/{album_id}/leaderboard/:
+    get:
+      operationId: albums_leaderboard_retrieve
+      description: Top users by points for a public album's photos, including subalbums
+        and rephotos.
+      parameters:
+      - in: path
+        name: album_id
+        schema:
+          type: integer
+        required: true
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 50
+      tags:
+      - albums
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AlbumLeaderboard'
+          description: ''
+  /api/v2/auth/login/:
+    post:
+      operationId: auth_login_create
+      description: Log in with e-mail and password. Social logins use the allauth
+        pages.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CredentialsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CredentialsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CredentialsRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/v2/auth/logout/:
+    post:
+      operationId: auth_logout_create
+      description: |-
+        Base for login, logout, registration and password reset.
+
+        Open to anonymous visitors, but unlike other v2 writes they also require the CSRF token from
+        anonymous visitors; otherwise another site could log a visitor into an account of its choosing.
+      tags:
+      - auth
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/v2/auth/password-resets/:
+    post:
+      operationId: auth_password_resets_create
+      description: Send a password reset e-mail. Always succeeds for a valid address,
+        so it does not reveal accounts.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '204':
+          description: No response body
+  /api/v2/auth/registrations/:
+    post:
+      operationId: auth_registrations_create
+      description: Create an account. With mandatory e-mail verification the user
+        is logged in after verifying.
+      tags:
+      - auth
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAccountRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewAccountRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewAccountRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegistrationResult'
+          description: ''
+  /api/v2/comments/{comment_id}/:
+    patch:
+      operationId: comments_partial_update
+      description: 'The current user''s own comment: PATCH edits its text, DELETE
+        removes it with its replies.'
+      parameters:
+      - in: path
+        name: comment_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - comments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedCommentTextRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedCommentTextRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedCommentTextRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+          description: ''
+    delete:
+      operationId: comments_destroy
+      description: 'The current user''s own comment: PATCH edits its text, DELETE
+        removes it with its replies.'
+      parameters:
+      - in: path
+        name: comment_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - comments
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v2/comments/{comment_id}/reaction/:
+    put:
+      operationId: comments_reaction_update
+      description: 'The current user''s reaction to a comment: PUT sets "like" or
+        "dislike", DELETE removes it.'
+      parameters:
+      - in: path
+        name: comment_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - comments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentReactionRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CommentReactionRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CommentReactionRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentReactions'
+          description: ''
+    delete:
+      operationId: comments_reaction_destroy
+      description: 'The current user''s reaction to a comment: PUT sets "like" or
+        "dislike", DELETE removes it.'
+      parameters:
+      - in: path
+        name: comment_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - comments
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v2/csv-imports/:
+    post:
+      operationId: csv_imports_create
+      description: Import photos from a CSV file, optionally with a ZIP of image files.
+      tags:
+      - csv-imports
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CsvImportRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsvImportResult'
+          description: ''
+        '400':
+          description: Invalid upload, or the archive was rejected and nothing was
+            imported.
+  /api/v2/curator/my-albums/:
+    get:
+      operationId: curator_my_albums_list
+      description: Curated and person albums owned by the current user, newest first.
+        Any registered user may create one.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      tags:
+      - curator
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyAlbumListItemList'
+          description: ''
+    post:
+      operationId: curator_my_albums_create
+      description: Curated and person albums owned by the current user, newest first.
+        Any registered user may create one.
+      tags:
+      - curator
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratorAlbumCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CuratorAlbumCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CuratorAlbumCreateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuratorAlbumDetail'
+          description: ''
+  /api/v2/curator/my-albums/{album_id}/:
+    get:
+      operationId: curator_my_albums_retrieve
+      description: |-
+        Shared configuration for every /api/v2/ view.
+
+        - Session authentication with CSRF enforced (unlike the CSRF-exempt v1 API).
+        - Registered users only unless a view overrides ``permission_classes``.
+        - 401 when the user must log in, 403 when a logged-in user is not allowed.
+        - JSON responses only, including errors; no HTML browsable API.
+        - DRF's standard error format, without the v1 ``"error": 7`` field.
+      parameters:
+      - in: path
+        name: album_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - curator
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuratorAlbumDetail'
+          description: ''
+    put:
+      operationId: curator_my_albums_update
+      description: |-
+        Shared configuration for every /api/v2/ view.
+
+        - Session authentication with CSRF enforced (unlike the CSRF-exempt v1 API).
+        - Registered users only unless a view overrides ``permission_classes``.
+        - 401 when the user must log in, 403 when a logged-in user is not allowed.
+        - JSON responses only, including errors; no HTML browsable API.
+        - DRF's standard error format, without the v1 ``"error": 7`` field.
+      parameters:
+      - in: path
+        name: album_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - curator
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratorAlbumUpdateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CuratorAlbumUpdateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CuratorAlbumUpdateRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuratorAlbumUpdateResult'
+          description: ''
+  /api/v2/curator/my-imports/:
+    get:
+      operationId: curator_my_imports_list
+      description: Albums created automatically for the current user's curator imports,
+        newest first.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      tags:
+      - curator
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMyImportList'
+          description: ''
+  /api/v2/curator/parent-albums/:
+    get:
+      operationId: curator_parent_albums_list
+      description: Top-level albums the current user may use as a parent album, newest
+        first, at most 50.
+      parameters:
+      - in: query
+        name: exclude
+        schema:
+          type: array
+          items:
+            type: integer
+      - in: query
+        name: q
+        schema:
+          type: string
+          default: ''
+      tags:
+      - curator
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AlbumChoice'
+          description: ''
+  /api/v2/curator/search/:
+    post:
+      operationId: curator_search_create
+      description: Search external archives. The result format is defined by the archive
+        drivers.
+      tags:
+      - curator
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratorSearchParamsRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CuratorSearchParamsRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CuratorSearchParamsRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: ''
+  /api/v2/curator/selectable-albums/:
+    get:
+      operationId: curator_selectable_albums_list
+      description: Albums the current user may add curated photos to, ordered by name.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      tags:
+      - curator
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedAlbumChoiceList'
+          description: ''
+  /api/v2/curator/uploads/:
+    post:
+      operationId: curator_uploads_create
+      description: Import a list of search results into the selected albums in one
+        request.
+      tags:
+      - curator
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CuratorUploadRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CuratorUploadRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CuratorUploadRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CuratorUploadResult'
+          description: ''
+  /api/v2/datings/{dating_id}/confirmations/:
+    post:
+      operationId: datings_confirmations_create
+      description: Confirm another user's dating.
+      parameters:
+      - in: path
+        name: dating_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - datings
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDating'
+          description: ''
+  /api/v2/face-annotations/{annotation_id}/:
+    patch:
+      operationId: face_annotations_partial_update
+      description: |-
+        PATCH suggests who is on the face and/or their age group and gender; DELETE removes the face.
+
+        Any registered user may remove a face, as in the legacy UI.
+      parameters:
+      - in: path
+        name: annotation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - face-annotations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedFaceAnnotationChangeRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedFaceAnnotationChangeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedFaceAnnotationChangeRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaceAnnotation'
+          description: ''
+    delete:
+      operationId: face_annotations_destroy
+      description: |-
+        PATCH suggests who is on the face and/or their age group and gender; DELETE removes the face.
+
+        Any registered user may remove a face, as in the legacy UI.
+      parameters:
+      - in: path
+        name: annotation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - face-annotations
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v2/face-annotations/{annotation_id}/feedback/:
+    put:
+      operationId: face_annotations_feedback_update
+      description: 'The current user''s opinion of a face: is it a face, and is the
+        right person tagged.'
+      parameters:
+      - in: path
+        name: annotation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - face-annotations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaceFeedbackRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/FaceFeedbackRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/FaceFeedbackRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaceAnnotation'
+          description: ''
+  /api/v2/geotagging/next-photo/:
+    get:
+      operationId: geotagging_next_photo_retrieve
+      description: |-
+        The next photo of the geotagging game, counted as viewed.
+
+        New users get the easiest photos first. Photos skipped in this session come back only in later sessions.
+      parameters:
+      - in: query
+        name: album
+        schema:
+          type: integer
+      - in: query
+        name: area
+        schema:
+          type: integer
+      tags:
+      - geotagging
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextPhotoToGeotag'
+          description: ''
+  /api/v2/leaderboard/:
+    get:
+      operationId: leaderboard_retrieve
+      description: Top users by recent activity or all-time score.
+      parameters:
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 50
+          minimum: 1
+          default: 50
+      - in: query
+        name: period
+        schema:
+          enum:
+          - recent
+          - all_time
+          type: string
+          default: recent
+          minLength: 1
+        description: |-
+          recent: points from the latest actions of all users; all_time: total points.
+
+          * `recent` - recent
+          * `all_time` - all_time
+      tags:
+      - leaderboard
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Leaderboard'
+          description: ''
+  /api/v2/map/photos/:
+    get:
+      operationId: map_photos_list
+      description: Geotagged original photos inside the visible map area, for map
+        markers and the side panel.
+      parameters:
+      - in: query
+        name: album
+        schema:
+          type: integer
+      - in: query
+        name: backsides_only
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: has_people
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: high_quality
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: lat
+        schema:
+          type: number
+          format: double
+          maximum: 85
+          minimum: -85.05115
+      - in: query
+        name: liked_only
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: limit
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 1
+          default: 1000
+      - in: query
+        name: lon
+        schema:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      - in: query
+        name: ne_lat
+        schema:
+          type: number
+          format: double
+          maximum: 85
+          minimum: -85.05115
+        required: true
+      - in: query
+        name: ne_lon
+        schema:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        required: true
+      - in: query
+        name: not_geotagged
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: orientation
+        schema:
+          enum:
+          - portrait
+          - square
+          - landscape
+          - panoramic
+          type: string
+          minLength: 1
+        description: |-
+          * `portrait` - portrait
+          * `square` - square
+          * `landscape` - landscape
+          * `panoramic` - panoramic
+      - in: query
+        name: q
+        schema:
+          type: string
+          minLength: 1
+          default: ''
+          maxLength: 255
+      - in: query
+        name: rephotos_by
+        schema:
+          type: integer
+        description: User id.
+      - in: query
+        name: reverse
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: scene
+        schema:
+          enum:
+          - interior
+          - exterior
+          type: string
+          minLength: 1
+        description: |-
+          * `interior` - interior
+          * `exterior` - exterior
+      - in: query
+        name: sort
+        schema:
+          enum:
+          - added
+          - rephotographed
+          - commented
+          - geotagged
+          - liked
+          - viewed
+          - dated
+          - transcribed
+          - annotated
+          - video_timestamp
+          - rephoto_count
+          - comment_count
+          - geotag_count
+          - like_count
+          - view_count
+          - dating_count
+          - transcription_count
+          - annotation_count
+          - similar_photo_count
+          - distance
+          type: string
+          default: added
+          minLength: 1
+        description: |-
+          * `added` - added
+          * `rephotographed` - rephotographed
+          * `commented` - commented
+          * `geotagged` - geotagged
+          * `liked` - liked
+          * `viewed` - viewed
+          * `dated` - dated
+          * `transcribed` - transcribed
+          * `annotated` - annotated
+          * `video_timestamp` - video_timestamp
+          * `rephoto_count` - rephoto_count
+          * `comment_count` - comment_count
+          * `geotag_count` - geotag_count
+          * `like_count` - like_count
+          * `view_count` - view_count
+          * `dating_count` - dating_count
+          * `transcription_count` - transcription_count
+          * `annotation_count` - annotation_count
+          * `similar_photo_count` - similar_photo_count
+          * `distance` - distance
+      - in: query
+        name: sw_lat
+        schema:
+          type: number
+          format: double
+          maximum: 85
+          minimum: -85.05115
+        required: true
+      - in: query
+        name: sw_lon
+        schema:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        required: true
+      - in: query
+        name: viewpoint_elevation
+        schema:
+          enum:
+          - ground
+          - raised
+          - aerial
+          type: string
+          minLength: 1
+        description: |-
+          * `ground` - ground
+          * `raised` - raised
+          * `aerial` - aerial
+      tags:
+      - map
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapPhotos'
+          description: ''
+  /api/v2/me/:
+    get:
+      operationId: me_retrieve
+      description: The current visitor; ``user`` is null for anonymous visitors.
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/v2/me/photo-selection/:
+    get:
+      operationId: me_photo_selection_retrieve
+      description: The current user's photo selection, kept in the session and shared
+        with the legacy selection.
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoSelection'
+          description: ''
+    patch:
+      operationId: me_photo_selection_partial_update
+      description: The current user's photo selection, kept in the session and shared
+        with the legacy selection.
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPhotoSelectionChangesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPhotoSelectionChangesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPhotoSelectionChangesRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoSelection'
+          description: ''
+    delete:
+      operationId: me_photo_selection_destroy
+      description: Clear the selection.
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v2/me/photo-selection/photos/:
+    get:
+      operationId: me_photo_selection_photos_list
+      description: The selected photos as gallery cards, by ascending id; deleted
+        photos are left out.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      tags:
+      - me
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGalleryPhotoList'
+          description: ''
+  /api/v2/me/settings/:
+    patch:
+      operationId: me_settings_partial_update
+      description: Change the current user's settings. Returns the updated session,
+        like ``/me/``.
+      tags:
+      - me
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileSettingsChangesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileSettingsChangesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedProfileSettingsChangesRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+          description: ''
+  /api/v2/object-annotations/{annotation_id}/:
+    patch:
+      operationId: object_annotations_partial_update
+      description: |-
+        PATCH changes the label of the user's own object within 24 hours of adding it; DELETE removes the object.
+
+        Any registered user may remove an object, as in the legacy UI.
+      parameters:
+      - in: path
+        name: annotation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - object-annotations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedObjectLabelRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedObjectLabelRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedObjectLabelRequestRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectAnnotation'
+          description: ''
+    delete:
+      operationId: object_annotations_destroy
+      description: |-
+        PATCH changes the label of the user's own object within 24 hours of adding it; DELETE removes the object.
+
+        Any registered user may remove an object, as in the legacy UI.
+      parameters:
+      - in: path
+        name: annotation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - object-annotations
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v2/object-annotations/{annotation_id}/feedback/:
+    put:
+      operationId: object_annotations_feedback_update
+      description: 'The current user''s opinion of an object label: PUT sets it, DELETE
+        removes it.'
+      parameters:
+      - in: path
+        name: annotation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - object-annotations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ObjectFeedbackRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ObjectFeedbackRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ObjectFeedbackRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectAnnotation'
+          description: ''
+    delete:
+      operationId: object_annotations_feedback_destroy
+      description: 'The current user''s opinion of an object label: PUT sets it, DELETE
+        removes it.'
+      parameters:
+      - in: path
+        name: annotation_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - object-annotations
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v2/people/:
+    get:
+      operationId: people_list
+      description: People who can be tagged on faces, by name. Registered users may
+        search and add people.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      - in: query
+        name: search
+        schema:
+          type: string
+          minLength: 1
+          default: ''
+        description: Part of the name in any language; all people when empty.
+      tags:
+      - people
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPersonDetailList'
+          description: ''
+    post:
+      operationId: people_create
+      description: People who can be tagged on faces, by name. Registered users may
+        search and add people.
+      tags:
+      - people
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewPersonRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewPersonRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewPersonRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PersonDetail'
+          description: ''
+  /api/v2/photo-similarities/:
+    post:
+      operationId: photo_similarities_create
+      description: Mark photos as different, similar or duplicates of each other;
+        a user earns points once per pair.
+      tags:
+      - photo-similarities
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoSimilarityReviewRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PhotoSimilarityReviewRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PhotoSimilarityReviewRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoSimilarityReviewResult'
+          description: ''
+  /api/v2/photos/:
+    get:
+      operationId: photos_list
+      description: |-
+        The gallery: original photos, filtered and sorted with named query parameters.
+
+        Registered users may upload a historic photo.
+      parameters:
+      - in: query
+        name: album
+        schema:
+          type: integer
+      - in: query
+        name: backsides_only
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: date_from
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: date_to
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: has_people
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: high_quality
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: lat
+        schema:
+          type: number
+          format: double
+          maximum: 85
+          minimum: -85.05115
+      - in: query
+        name: liked_only
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: lon
+        schema:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      - in: query
+        name: not_geotagged
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: orientation
+        schema:
+          enum:
+          - portrait
+          - square
+          - landscape
+          - panoramic
+          type: string
+          minLength: 1
+        description: |-
+          * `portrait` - portrait
+          * `square` - square
+          * `landscape` - landscape
+          * `panoramic` - panoramic
+      - in: query
+        name: page
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+      - in: query
+        name: q
+        schema:
+          type: string
+          minLength: 1
+          default: ''
+          maxLength: 255
+      - in: query
+        name: rephotos_by
+        schema:
+          type: integer
+        description: User id.
+      - in: query
+        name: reverse
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: scene
+        schema:
+          enum:
+          - interior
+          - exterior
+          type: string
+          minLength: 1
+        description: |-
+          * `interior` - interior
+          * `exterior` - exterior
+      - in: query
+        name: sort
+        schema:
+          enum:
+          - added
+          - rephotographed
+          - commented
+          - geotagged
+          - liked
+          - viewed
+          - dated
+          - transcribed
+          - annotated
+          - video_timestamp
+          - rephoto_count
+          - comment_count
+          - geotag_count
+          - like_count
+          - view_count
+          - dating_count
+          - transcription_count
+          - annotation_count
+          - similar_photo_count
+          - distance
+          type: string
+          default: added
+          minLength: 1
+        description: |-
+          * `added` - added
+          * `rephotographed` - rephotographed
+          * `commented` - commented
+          * `geotagged` - geotagged
+          * `liked` - liked
+          * `viewed` - viewed
+          * `dated` - dated
+          * `transcribed` - transcribed
+          * `annotated` - annotated
+          * `video_timestamp` - video_timestamp
+          * `rephoto_count` - rephoto_count
+          * `comment_count` - comment_count
+          * `geotag_count` - geotag_count
+          * `like_count` - like_count
+          * `view_count` - view_count
+          * `dating_count` - dating_count
+          * `transcription_count` - transcription_count
+          * `annotation_count` - annotation_count
+          * `similar_photo_count` - similar_photo_count
+          * `distance` - distance
+      - in: query
+        name: viewpoint_elevation
+        schema:
+          enum:
+          - ground
+          - raised
+          - aerial
+          type: string
+          minLength: 1
+        description: |-
+          * `ground` - ground
+          * `raised` - raised
+          * `aerial` - aerial
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GalleryPage'
+          description: ''
+    post:
+      operationId: photos_create
+      description: Upload a historic photo into one or more albums.
+      tags:
+      - photos
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewPhotoRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDetail'
+          description: ''
+  /api/v2/photos/{photo_id}/:
+    get:
+      operationId: photos_retrieve
+      description: An original photo. Rephotos are listed separately under ``rephotos/``.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDetail'
+          description: ''
+  /api/v2/photos/{photo_id}/annotations/:
+    get:
+      operationId: photos_annotations_retrieve
+      description: Faces and objects marked on a photo, and people linked to it without
+        a marked face.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoAnnotations'
+          description: ''
+  /api/v2/photos/{photo_id}/categories/:
+    get:
+      operationId: photos_categories_retrieve
+      description: Scene and viewpoint elevation of a photo. PUT records the current
+        user's suggestion.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoCategories'
+          description: ''
+    put:
+      operationId: photos_categories_update
+      description: Scene and viewpoint elevation of a photo. PUT records the current
+        user's suggestion.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CategoryChangesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CategoryChangesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CategoryChangesRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CategorySuggestionResults'
+          description: ''
+  /api/v2/photos/{photo_id}/comments/:
+    get:
+      operationId: photos_comments_list
+      description: Comment threads of a photo, oldest first. Anyone may read; registered
+        users may comment.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedCommentThreadList'
+          description: ''
+    post:
+      operationId: photos_comments_create
+      description: Comment threads of a photo, oldest first. Anyone may read; registered
+        users may comment.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCommentRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewCommentRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewCommentRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+          description: ''
+  /api/v2/photos/{photo_id}/datings/:
+    get:
+      operationId: photos_datings_list
+      description: Datings of a photo, oldest first. Anyone may read; registered users
+        may add a dating.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PhotoDating'
+          description: ''
+    post:
+      operationId: photos_datings_create
+      description: Datings of a photo, oldest first. Anyone may read; registered users
+        may add a dating.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewDatingRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewDatingRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewDatingRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDating'
+          description: ''
+  /api/v2/photos/{photo_id}/difficulty-feedback/:
+    post:
+      operationId: photos_difficulty_feedback_create
+      description: |-
+        Rate how much the location depicted on an original photo has changed, after geotagging it.
+
+        The rating is linked to the user's latest geotag of the photo and sets which photos new users get first.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DifficultyFeedbackRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DifficultyFeedbackRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DifficultyFeedbackRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DifficultyFeedback'
+          description: ''
+  /api/v2/photos/{photo_id}/face-annotations/:
+    post:
+      operationId: photos_face_annotations_create
+      description: Mark a face on a photo, optionally with who it is and their age
+        group and gender.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewFaceAnnotationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewFaceAnnotationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewFaceAnnotationRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FaceAnnotation'
+          description: ''
+  /api/v2/photos/{photo_id}/geotag-confirmations/:
+    post:
+      operationId: photos_geotag_confirmations_create
+      description: |-
+        Confirm the estimated location of an original photo.
+
+        A user can confirm again only after the estimated location has changed.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeotagConfirmation'
+          description: ''
+  /api/v2/photos/{photo_id}/geotagging/:
+    get:
+      operationId: photos_geotagging_retrieve
+      description: What the geotagging game shows about an original photo besides
+        its details.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeotaggingState'
+          description: ''
+  /api/v2/photos/{photo_id}/geotagging-skips/:
+    post:
+      operationId: photos_geotagging_skips_create
+      description: Skip an original photo in the geotagging game; it comes back only
+        in later sessions.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v2/photos/{photo_id}/geotags/:
+    get:
+      operationId: photos_geotags_list
+      description: Geotags of an original photo, newest first. Anyone may read; registered
+        users may add a geotag.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedGeotagList'
+          description: ''
+    post:
+      operationId: photos_geotags_create
+      description: Geotags of an original photo, newest first. Anyone may read; registered
+        users may add a geotag.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewGeotagRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewGeotagRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewGeotagRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeotagResult'
+          description: ''
+  /api/v2/photos/{photo_id}/like/:
+    put:
+      operationId: photos_like_update
+      description: 'The current user''s like of a photo: PUT sets "like" or "love",
+        DELETE removes it.'
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PhotoLikeRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PhotoLikeRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PhotoLikeRequestRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoLike'
+          description: ''
+    delete:
+      operationId: photos_like_destroy
+      description: 'The current user''s like of a photo: PUT sets "like" or "love",
+        DELETE removes it.'
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v2/photos/{photo_id}/object-annotations/:
+    post:
+      operationId: photos_object_annotations_create
+      description: Mark an object on a photo with a Wikidata item as its label.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewObjectAnnotationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewObjectAnnotationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewObjectAnnotationRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ObjectAnnotation'
+          description: ''
+  /api/v2/photos/{photo_id}/rephotos/:
+    get:
+      operationId: photos_rephotos_list
+      description: Rephotos of an original photo, oldest first. Anyone may read; registered
+        users may upload a rephoto.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRephotoList'
+          description: ''
+    post:
+      operationId: photos_rephotos_create
+      description: Upload a rephoto. A retry or a repeated upload within 90 seconds
+        returns the existing rephoto with 200.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewRephotoRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rephoto'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Rephoto'
+          description: ''
+  /api/v2/photos/{photo_id}/similar-photos/:
+    get:
+      operationId: photos_similar_photos_list
+      description: Photos similar to or duplicates of a photo; pairs marked different
+        are left out.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedSimilarPhotoList'
+          description: ''
+  /api/v2/photos/{photo_id}/transcriptions/:
+    get:
+      operationId: photos_transcriptions_list
+      description: Transcriptions of a photo's text, most confirmed first. Anyone
+        may read; registered users may submit.
+      parameters:
+      - name: limit
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      - name: offset
+        required: false
+        in: query
+        description: The initial index from which to return the results.
+        schema:
+          type: integer
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTranscriptionList'
+          description: ''
+    post:
+      operationId: photos_transcriptions_create
+      description: |-
+        Submit the user's transcription; each user has one per photo, so a second submit updates it.
+
+        201 when added; 200 when the user's transcription was updated, or when another user had already
+        submitted the same text and it was confirmed instead.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewTranscriptionRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewTranscriptionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewTranscriptionRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscriptionSubmission'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TranscriptionSubmission'
+          description: ''
+  /api/v2/photos/{photo_id}/transformations/:
+    get:
+      operationId: photos_transformations_retrieve
+      description: |-
+        Flip, invert and rotation of a photo's image. PUT records the current user's suggestion.
+
+        The stored image is changed when the majority of users agree, which gives the image a new version.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoTransformations'
+          description: ''
+    put:
+      operationId: photos_transformations_update
+      description: |-
+        Flip, invert and rotation of a photo's image. PUT records the current user's suggestion.
+
+        The stored image is changed when the majority of users agree, which gives the image a new version.
+      parameters:
+      - in: path
+        name: photo_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - photos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransformationChangesRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TransformationChangesRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TransformationChangesRequest'
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransformationSuggestionResults'
+          description: ''
+  /api/v2/similar-photo-pairs/next/:
+    get:
+      operationId: similar_photo_pairs_next_retrieve
+      description: An unconfirmed pair of possibly similar photos that the current
+        user has not reviewed; null when none.
+      parameters:
+      - in: query
+        name: photo
+        schema:
+          type: integer
+        description: Prefer pairs of this photo.
+      tags:
+      - similar-photo-pairs
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextSimilarPhotoPair'
+          description: ''
+  /api/v2/statistics/:
+    get:
+      operationId: statistics_retrieve
+      description: |-
+        Shared configuration for every /api/v2/ view.
+
+        - Session authentication with CSRF enforced (unlike the CSRF-exempt v1 API).
+        - Registered users only unless a view overrides ``permission_classes``.
+        - 401 when the user must log in, 403 when a logged-in user is not allowed.
+        - JSON responses only, including errors; no HTML browsable API.
+        - DRF's standard error format, without the v1 ``"error": 7`` field.
+      tags:
+      - statistics
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneralStatistics'
+          description: ''
+  /api/v2/transcriptions/{transcription_id}/confirmations/:
+    post:
+      operationId: transcriptions_confirmations_create
+      description: Confirm a transcription as correct.
+      parameters:
+      - in: path
+        name: transcription_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - transcriptions
+      security:
+      - cookieAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transcription'
+          description: ''
+  /api/v2/users/{user_id}/:
+    get:
+      operationId: users_retrieve
+      description: 'A user''s public profile: points and contributions.'
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - users
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+          description: ''
+  /api/v2/videos/{video_id}/:
+    get:
+      operationId: videos_retrieve
+      description: |-
+        Shared configuration for every /api/v2/ view.
+
+        - Session authentication with CSRF enforced (unlike the CSRF-exempt v1 API).
+        - Registered users only unless a view overrides ``permission_classes``.
+        - 401 when the user must log in, 403 when a logged-in user is not allowed.
+        - JSON responses only, including errors; no HTML browsable API.
+        - DRF's standard error format, without the v1 ``"error": 7`` field.
+      parameters:
+      - in: path
+        name: video_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - videos
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Video'
+          description: ''
+  /api/v2/videos/{video_id}/stills/:
+    post:
+      operationId: videos_stills_create
+      description: Make a photo of a video frame. A still at the same time is made
+        only once; it is returned with 200.
+      parameters:
+      - in: path
+        name: video_id
+        schema:
+          type: integer
+        required: true
+      tags:
+      - videos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewVideoStillRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/NewVideoStillRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NewVideoStillRequest'
+        required: true
+      security:
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDetail'
+          description: ''
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PhotoDetail'
+          description: ''
+components:
+  schemas:
+    AgeEnum:
+      enum:
+      - child
+      - adult
+      - elderly
+      - unknown
+      - not_applicable
+      type: string
+      description: |-
+        * `child` - child
+        * `adult` - adult
+        * `elderly` - elderly
+        * `unknown` - unknown
+        * `not_applicable` - not_applicable
+    AlbumCard:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        type:
+          type: string
+          nullable: true
+          readOnly: true
+        film_stills:
+          type: boolean
+          readOnly: true
+        cover:
+          allOf:
+          - $ref: '#/components/schemas/AlbumCover'
+          readOnly: true
+          nullable: true
+        stats:
+          allOf:
+          - $ref: '#/components/schemas/AlbumStats'
+          readOnly: true
+      required:
+      - cover
+      - film_stills
+      - id
+      - name
+      - stats
+      - type
+    AlbumChoice:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        open:
+          type: boolean
+          readOnly: true
+          title: Is open
+      required:
+      - id
+      - name
+      - open
+    AlbumCover:
+      type: object
+      properties:
+        photo_id:
+          type: integer
+          readOnly: true
+        media:
+          allOf:
+          - $ref: '#/components/schemas/Media'
+          readOnly: true
+      required:
+      - media
+      - photo_id
+    AlbumDetail:
+      type: object
+      description: Serializes ``ajapaik.album_service.AlbumDetail``. ``viewer`` is
+        null for anonymous visitors.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+          nullable: true
+        type:
+          type: string
+          nullable: true
+          readOnly: true
+        film_stills:
+          type: boolean
+          readOnly: true
+        cover:
+          allOf:
+          - $ref: '#/components/schemas/AlbumCover'
+          readOnly: true
+          nullable: true
+        location:
+          allOf:
+          - $ref: '#/components/schemas/AlbumLocation'
+          nullable: true
+          readOnly: true
+        curators:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileLink'
+          readOnly: true
+          description: Empty for albums curated by Ajapaik.
+        stats:
+          allOf:
+          - $ref: '#/components/schemas/AlbumDetailStats'
+          readOnly: true
+        nearby_albums:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlbumLink'
+          readOnly: true
+        viewer:
+          allOf:
+          - $ref: '#/components/schemas/AlbumViewer'
+          readOnly: true
+          nullable: true
+      required:
+      - cover
+      - curators
+      - description
+      - film_stills
+      - id
+      - location
+      - name
+      - nearby_albums
+      - stats
+      - type
+      - viewer
+    AlbumDetailStats:
+      type: object
+      description: Counts including subalbums; the contributor counts include only
+        curated and person subalbums.
+      properties:
+        photos:
+          type: integer
+          readOnly: true
+        geotagged_photos:
+          type: integer
+          readOnly: true
+        rephotos:
+          type: integer
+          readOnly: true
+        comments:
+          type: integer
+          readOnly: true
+        geotaggers:
+          type: integer
+          readOnly: true
+        rephotographers:
+          type: integer
+          readOnly: true
+        rephotographed_photos:
+          type: integer
+          readOnly: true
+        similar_photos:
+          type: integer
+          readOnly: true
+        confirmed_similar_photos:
+          type: integer
+          readOnly: true
+      required:
+      - comments
+      - confirmed_similar_photos
+      - geotagged_photos
+      - geotaggers
+      - photos
+      - rephotographed_photos
+      - rephotographers
+      - rephotos
+      - similar_photos
+    AlbumLeaderboard:
+      type: object
+      description: Top users. ``me`` is the current user's position, null for anonymous
+        visitors.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaderboardEntry'
+          readOnly: true
+        me:
+          allOf:
+          - $ref: '#/components/schemas/LeaderboardPosition'
+          readOnly: true
+          nullable: true
+        album:
+          allOf:
+          - $ref: '#/components/schemas/AlbumLink'
+          readOnly: true
+      required:
+      - album
+      - me
+      - results
+    AlbumLink:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+      required:
+      - id
+      - name
+    AlbumLocation:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+          readOnly: true
+        lon:
+          type: number
+          format: double
+          readOnly: true
+      required:
+      - lat
+      - lon
+    AlbumPage:
+      type: object
+      description: Serializes ``ajapaik.types.AlbumPage``.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlbumCard'
+          readOnly: true
+        pagination:
+          allOf:
+          - $ref: '#/components/schemas/GalleryPagination'
+          readOnly: true
+      required:
+      - pagination
+      - results
+    AlbumPhotoAdditionRequestRequest:
+      type: object
+      description: Photos to add to albums; needs ``profile`` in the context to check
+        which albums the user may add to.
+      properties:
+        album_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: The user's own albums, public albums and open albums; not import
+            albums.
+          maxItems: 50
+          minItems: 1
+        photo_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          maxItems: 10000
+          minItems: 1
+      required:
+      - album_ids
+      - photo_ids
+    AlbumPhotoAdditions:
+      type: object
+      description: '``added_count`` counts new album links; photos already in an album
+        are skipped.'
+      properties:
+        albums:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlbumLink'
+          readOnly: true
+        added_count:
+          type: integer
+        points:
+          type: integer
+      required:
+      - added_count
+      - albums
+      - points
+    AlbumStats:
+      type: object
+      description: Counts including subalbums.
+      properties:
+        photos:
+          type: integer
+          readOnly: true
+        geotagged_photos:
+          type: integer
+          readOnly: true
+        rephotos:
+          type: integer
+          readOnly: true
+        comments:
+          type: integer
+          readOnly: true
+      required:
+      - comments
+      - geotagged_photos
+      - photos
+      - rephotos
+    AlbumViewer:
+      type: object
+      properties:
+        geotagged_photos:
+          type: integer
+          readOnly: true
+        rephotos:
+          type: integer
+          readOnly: true
+        rephotographed_photos:
+          type: integer
+          readOnly: true
+      required:
+      - geotagged_photos
+      - rephotographed_photos
+      - rephotos
+    Author:
+      type: object
+      properties:
+        name:
+          type: string
+          readOnly: true
+          nullable: true
+        is_uploader:
+          type: boolean
+          readOnly: true
+      required:
+      - is_uploader
+      - name
+    Camera:
+      type: object
+      description: Where and how the phone was held when the rephoto was taken. Angles
+        are in radians.
+      properties:
+        lat:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        lon:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        azimuth:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        gps_accuracy:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        gps_fix_age:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        yaw:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        pitch:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        roll:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        scale_factor:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+      required:
+      - azimuth
+      - gps_accuracy
+      - gps_fix_age
+      - lat
+      - lon
+      - pitch
+      - roll
+      - scale_factor
+      - yaw
+    CategoryChangesRequest:
+      type: object
+      properties:
+        scene:
+          $ref: '#/components/schemas/SceneEnum'
+        viewpoint_elevation:
+          $ref: '#/components/schemas/ViewpointElevationEnum'
+    CategoryResults:
+      type: object
+      properties:
+        scene:
+          allOf:
+          - $ref: '#/components/schemas/SuggestionResult'
+          readOnly: true
+          nullable: true
+        viewpoint_elevation:
+          allOf:
+          - $ref: '#/components/schemas/SuggestionResult'
+          readOnly: true
+          nullable: true
+      required:
+      - scene
+      - viewpoint_elevation
+    CategorySuggestionResults:
+      type: object
+      properties:
+        scene:
+          allOf:
+          - $ref: '#/components/schemas/SceneState'
+          readOnly: true
+        viewpoint_elevation:
+          allOf:
+          - $ref: '#/components/schemas/ViewpointElevationState'
+          readOnly: true
+        results:
+          allOf:
+          - $ref: '#/components/schemas/CategoryResults'
+          readOnly: true
+          description: Null for fields not sent.
+      required:
+      - results
+      - scene
+      - viewpoint_elevation
+    Comment:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+          description: Markdown.
+        author:
+          allOf:
+          - $ref: '#/components/schemas/CommentAuthor'
+          readOnly: true
+        reactions:
+          allOf:
+          - $ref: '#/components/schemas/CommentReactions'
+          readOnly: true
+      required:
+      - author
+      - created_at
+      - id
+      - reactions
+      - text
+    CommentAuthor:
+      type: object
+      description: The commenter. ``id`` and ``profile_url`` are null for comments
+        imported without a user.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+          nullable: true
+        display_name:
+          type: string
+          readOnly: true
+        profile_url:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - display_name
+      - id
+      - profile_url
+    CommentReactionEnum:
+      enum:
+      - like
+      - dislike
+      type: string
+      description: |-
+        * `like` - like
+        * `dislike` - dislike
+    CommentReactionRequestRequest:
+      type: object
+      properties:
+        reaction:
+          $ref: '#/components/schemas/CommentReactionEnum'
+      required:
+      - reaction
+    CommentReactions:
+      type: object
+      properties:
+        likes:
+          type: integer
+          readOnly: true
+        dislikes:
+          type: integer
+          readOnly: true
+        mine:
+          readOnly: true
+          nullable: true
+          description: |-
+            The current user's reaction; null when none or not logged in.
+
+            * `like` - like
+            * `dislike` - dislike
+          oneOf:
+          - $ref: '#/components/schemas/CommentReactionEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - dislikes
+      - likes
+      - mine
+    CommentThread:
+      type: object
+      description: A top-level comment and its replies, oldest first.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        text:
+          type: string
+          readOnly: true
+          description: Markdown.
+        author:
+          allOf:
+          - $ref: '#/components/schemas/CommentAuthor'
+          readOnly: true
+        reactions:
+          allOf:
+          - $ref: '#/components/schemas/CommentReactions'
+          readOnly: true
+        replies:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+          readOnly: true
+      required:
+      - author
+      - created_at
+      - id
+      - reactions
+      - replies
+      - text
+    CredentialsRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+        password:
+          type: string
+          minLength: 1
+      required:
+      - email
+      - password
+    CsvImportError:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        items:
+          type: array
+          items: {}
+      required:
+      - code
+      - items
+      - message
+    CsvImportRequestRequest:
+      type: object
+      properties:
+        csv_file:
+          type: string
+          format: binary
+        zip_file:
+          type: string
+          format: binary
+      required:
+      - csv_file
+    CsvImportResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        imported_photo_ids:
+          type: array
+          items:
+            type: integer
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/CsvImportError'
+      required:
+      - errors
+      - imported_photo_ids
+      - success
+    CuratorAlbum:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+          nullable: true
+        open:
+          type: boolean
+          readOnly: true
+          title: Is open
+        is_public:
+          type: boolean
+          readOnly: true
+        parent_album_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        photo_count:
+          type: integer
+          readOnly: true
+      required:
+      - description
+      - id
+      - is_public
+      - name
+      - open
+      - parent_album_id
+      - photo_count
+    CuratorAlbumCreateRequest:
+      type: object
+      description: Full replacement of editable fields; omitted optional fields are
+        reset to defaults.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          default: ''
+          maxLength: 2047
+        open:
+          type: boolean
+          default: false
+        is_public:
+          type: boolean
+          default: false
+        parent_album_id:
+          type: integer
+          nullable: true
+        area_lat:
+          type: number
+          format: double
+          maximum: 85
+          minimum: -85.05115
+          nullable: true
+        area_lng:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+          nullable: true
+        type:
+          allOf:
+          - $ref: '#/components/schemas/CuratorAlbumCreateTypeEnum'
+          default: curated
+          description: |-
+            A person album collects photos of one person; a curated album anything else.
+
+            * `curated` - curated
+            * `person` - person
+      required:
+      - name
+    CuratorAlbumCreateTypeEnum:
+      enum:
+      - curated
+      - person
+      type: string
+      description: |-
+        * `curated` - curated
+        * `person` - person
+    CuratorAlbumDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        description:
+          type: string
+          readOnly: true
+          nullable: true
+        open:
+          type: boolean
+          readOnly: true
+          title: Is open
+        is_public:
+          type: boolean
+          readOnly: true
+        parent_album_id:
+          type: integer
+          readOnly: true
+          nullable: true
+        photo_count:
+          type: integer
+          readOnly: true
+        parent_album_name:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - description
+      - id
+      - is_public
+      - name
+      - open
+      - parent_album_id
+      - parent_album_name
+      - photo_count
+    CuratorAlbumUpdateRequest:
+      type: object
+      description: Full replacement of editable fields; omitted optional fields are
+        reset to defaults.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+          default: ''
+          maxLength: 2047
+        open:
+          type: boolean
+          default: false
+        is_public:
+          type: boolean
+          default: false
+        parent_album_id:
+          type: integer
+          nullable: true
+        area_lat:
+          type: number
+          format: double
+          maximum: 85
+          minimum: -85.05115
+          nullable: true
+        area_lng:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+          nullable: true
+      required:
+      - name
+    CuratorAlbumUpdateResult:
+      type: object
+      properties:
+        album:
+          allOf:
+          - $ref: '#/components/schemas/CuratorAlbum'
+          readOnly: true
+        parent_changed:
+          type: boolean
+          readOnly: true
+      required:
+      - album
+      - parent_changed
+    CuratorSearchParamsRequest:
+      type: object
+      properties:
+        full_search:
+          type: string
+          maxLength: 255
+        use_muis:
+          type: boolean
+        use_digar:
+          type: boolean
+        use_mka:
+          type: boolean
+        use_etera:
+          type: boolean
+        use_flickr:
+          type: boolean
+        use_utlib:
+          type: boolean
+        use_finna:
+          type: boolean
+        use_commons:
+          type: boolean
+        use_europeana:
+          type: boolean
+        use_fotis:
+          type: boolean
+        reference_code_only:
+          type: boolean
+        driver_page:
+          type: integer
+          minimum: 1
+          nullable: true
+        filter_existing:
+          type: boolean
+        ids:
+          type: array
+          items:
+            type: string
+            minLength: 1
+    CuratorUploadPhotoRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+        image_url:
+          type: string
+          minLength: 1
+        identifying_number:
+          type: string
+          minLength: 1
+        title:
+          type: string
+        creators:
+          type: string
+        institution:
+          type: string
+        url_to_record:
+          type: string
+        collections:
+          type: string
+        date:
+          type: string
+        types:
+          type: string
+        keywords:
+          type: string
+        flip:
+          type: boolean
+        invert:
+          type: boolean
+        stereo:
+          type: boolean
+        rotated:
+          type: number
+          format: double
+          nullable: true
+        latitude:
+          type: number
+          format: double
+          nullable: true
+        longitude:
+          type: number
+          format: double
+          nullable: true
+        licence:
+          type: string
+        licence_url:
+          type: string
+        persons:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        start_date:
+          type: string
+        end_date:
+          type: string
+        date_start_accuracy:
+          type: string
+        date_end_accuracy:
+          type: string
+      required:
+      - id
+      - identifying_number
+      - image_url
+    CuratorUploadPhotoResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+          nullable: true
+        error:
+          type: string
+          nullable: true
+      required:
+      - success
+    CuratorUploadRequestRequest:
+      type: object
+      properties:
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuratorUploadPhotoRequest'
+        album_ids:
+          type: array
+          items:
+            type: integer
+        auto_album_id:
+          type: integer
+          nullable: true
+        etera_token:
+          type: string
+          nullable: true
+      required:
+      - album_ids
+      - photos
+    CuratorUploadResult:
+      type: object
+      properties:
+        album_id:
+          type: integer
+          nullable: true
+        auto_album_id:
+          type: integer
+          nullable: true
+        total_points_for_curating:
+          type: integer
+        photos:
+          type: array
+          items:
+            $ref: '#/components/schemas/CuratorUploadPhotoResult'
+      required:
+      - album_id
+      - auto_album_id
+      - photos
+      - total_points_for_curating
+    CurrentUser:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+        profile_url:
+          type: string
+          readOnly: true
+        permissions:
+          allOf:
+          - $ref: '#/components/schemas/CurrentUserPermissions'
+          readOnly: true
+        settings:
+          allOf:
+          - $ref: '#/components/schemas/CurrentUserSettings'
+          readOnly: true
+      required:
+      - display_name
+      - id
+      - permissions
+      - profile_url
+      - settings
+    CurrentUserPermissions:
+      type: object
+      properties:
+        is_staff:
+          type: boolean
+          readOnly: true
+        is_superuser:
+          type: boolean
+          readOnly: true
+        can_import_csv:
+          type: boolean
+          readOnly: true
+      required:
+      - can_import_csv
+      - is_staff
+      - is_superuser
+    CurrentUserSettings:
+      type: object
+      properties:
+        preferred_language:
+          type: string
+          readOnly: true
+          nullable: true
+        newsletter_consent:
+          type: boolean
+          readOnly: true
+          nullable: true
+        wikimedia_commons_rephoto_upload_consent:
+          type: boolean
+          readOnly: true
+          nullable: true
+      required:
+      - newsletter_consent
+      - preferred_language
+      - wikimedia_commons_rephoto_upload_consent
+    Dating:
+      type: object
+      properties:
+        text:
+          type: string
+          readOnly: true
+          nullable: true
+        date:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - date
+      - text
+    DatingAccuracyEnum:
+      enum:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      type: integer
+      description: |-
+        * `0` - Day
+        * `1` - Month
+        * `2` - Year
+        * `3` - Decade
+        * `4` - Century
+    DifficultyFeedback:
+      type: object
+      properties:
+        level:
+          type: integer
+          readOnly: true
+        suggestion_level:
+          type: number
+          format: double
+          readOnly: true
+          description: The photo's average difficulty, weighed by trust.
+      required:
+      - level
+      - suggestion_level
+    DifficultyFeedbackRequestLevelEnum:
+      enum:
+      - 1
+      - 2
+      - 3
+      type: integer
+      description: |-
+        * `1` - 1
+        * `2` - 2
+        * `3` - 3
+    DifficultyFeedbackRequestRequest:
+      type: object
+      properties:
+        level:
+          allOf:
+          - $ref: '#/components/schemas/DifficultyFeedbackRequestLevelEnum'
+          description: |-
+            How much the depicted location has changed: 1 a little, 3 a lot.
+
+            * `1` - 1
+            * `2` - 2
+            * `3` - 3
+      required:
+      - level
+    EstimatedLocation:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        lon:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        azimuth:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+      required:
+      - azimuth
+      - lat
+      - lon
+    FaceAnnotation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        origin:
+          allOf:
+          - $ref: '#/components/schemas/FaceAnnotationOriginEnum'
+          readOnly: true
+        author:
+          allOf:
+          - $ref: '#/components/schemas/ProfileLink'
+          readOnly: true
+          nullable: true
+          description: Null when detected automatically.
+        box:
+          allOf:
+          - $ref: '#/components/schemas/FaceBox'
+          readOnly: true
+        subject:
+          allOf:
+          - $ref: '#/components/schemas/FaceSubject'
+          nullable: true
+          readOnly: true
+        subject_data:
+          allOf:
+          - $ref: '#/components/schemas/SubjectData'
+          readOnly: true
+        viewer:
+          allOf:
+          - $ref: '#/components/schemas/FaceViewer'
+          readOnly: true
+          nullable: true
+          description: Null when not logged in.
+      required:
+      - author
+      - box
+      - created_at
+      - id
+      - origin
+      - subject
+      - subject_data
+      - viewer
+    FaceAnnotationOriginEnum:
+      enum:
+      - user
+      - algorithm
+      - picasa
+      type: string
+      description: |-
+        * `user` - user
+        * `algorithm` - algorithm
+        * `picasa` - picasa
+    FaceBox:
+      type: object
+      description: Pixels of the original image; (x1, y1) is the top left corner.
+      properties:
+        x1:
+          type: integer
+          minimum: 0
+        y1:
+          type: integer
+          minimum: 0
+        x2:
+          type: integer
+          minimum: 0
+        y2:
+          type: integer
+          minimum: 0
+      required:
+      - x1
+      - x2
+      - y1
+      - y2
+    FaceBoxRequest:
+      type: object
+      description: Pixels of the original image; (x1, y1) is the top left corner.
+      properties:
+        x1:
+          type: integer
+          minimum: 0
+        y1:
+          type: integer
+          minimum: 0
+        x2:
+          type: integer
+          minimum: 0
+        y2:
+          type: integer
+          minimum: 0
+      required:
+      - x1
+      - x2
+      - y1
+      - y2
+    FaceFeedback:
+      type: object
+      properties:
+        is_face:
+          type: boolean
+          readOnly: true
+        is_correct_subject:
+          type: boolean
+          readOnly: true
+          nullable: true
+        alternative_subject:
+          allOf:
+          - $ref: '#/components/schemas/Person'
+          readOnly: true
+          nullable: true
+      required:
+      - alternative_subject
+      - is_correct_subject
+      - is_face
+    FaceFeedbackRequestRequest:
+      type: object
+      properties:
+        is_face:
+          type: boolean
+          description: The box marks a face.
+        is_correct_subject:
+          type: boolean
+          nullable: true
+        alternative_subject_id:
+          type: integer
+          nullable: true
+          description: Id of the person album the user thinks it is.
+      required:
+      - is_face
+    FaceSubject:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/SourceEnum'
+          readOnly: true
+          description: |-
+            consensus when chosen by users, ai_suggestion when only suggested by face recognition.
+
+            * `consensus` - consensus
+            * `ai_suggestion` - ai_suggestion
+      required:
+      - id
+      - name
+      - source
+    FaceViewer:
+      type: object
+      description: The current user's latest contributions.
+      properties:
+        subject:
+          allOf:
+          - $ref: '#/components/schemas/Person'
+          readOnly: true
+          nullable: true
+        subject_data:
+          allOf:
+          - $ref: '#/components/schemas/SubjectData'
+          readOnly: true
+          nullable: true
+        feedback:
+          allOf:
+          - $ref: '#/components/schemas/FaceFeedback'
+          readOnly: true
+          nullable: true
+      required:
+      - feedback
+      - subject
+      - subject_data
+    FlipState:
+      type: object
+      properties:
+        consensus:
+          type: boolean
+          readOnly: true
+          nullable: true
+          description: Mirrored horizontally before rotating, as in IIIF Image API
+            3.
+        mine:
+          type: boolean
+          readOnly: true
+          nullable: true
+      required:
+      - consensus
+      - mine
+    FlipSuggestion:
+      type: object
+      properties:
+        successful:
+          type: boolean
+          readOnly: true
+        message:
+          type: string
+          readOnly: true
+      required:
+      - message
+      - successful
+    GalleryPage:
+      type: object
+      description: Serializes ``ajapaik.types.GalleryPage``; ``album`` and ``rephotos_by``
+        echo the active filters.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GalleryPhoto'
+          readOnly: true
+        pagination:
+          allOf:
+          - $ref: '#/components/schemas/GalleryPagination'
+          readOnly: true
+        album:
+          allOf:
+          - $ref: '#/components/schemas/AlbumLink'
+          readOnly: true
+          nullable: true
+        rephotos_by:
+          allOf:
+          - $ref: '#/components/schemas/Rephotographer'
+          readOnly: true
+          nullable: true
+      required:
+      - album
+      - pagination
+      - rephotos_by
+      - results
+    GalleryPagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          readOnly: true
+        page_size:
+          type: integer
+          readOnly: true
+        max_page:
+          type: integer
+          readOnly: true
+        total:
+          type: integer
+          readOnly: true
+      required:
+      - max_page
+      - page
+      - page_size
+      - total
+    GalleryPhoto:
+      type: object
+      description: |-
+        A photo card in the gallery. ``viewer`` is null for anonymous visitors.
+
+        The context holds ``liked_photo_ids`` (None for anonymous visitors) and optionally ``selected_photo_ids``.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        canonical_url:
+          type: string
+          readOnly: true
+        work:
+          allOf:
+          - $ref: '#/components/schemas/GalleryPhotoWork'
+          readOnly: true
+        media:
+          allOf:
+          - $ref: '#/components/schemas/Media'
+          readOnly: true
+        stats:
+          allOf:
+          - $ref: '#/components/schemas/PhotoStats'
+          readOnly: true
+        viewer:
+          allOf:
+          - $ref: '#/components/schemas/GalleryPhotoViewer'
+          nullable: true
+          readOnly: true
+      required:
+      - canonical_url
+      - id
+      - media
+      - stats
+      - viewer
+      - work
+    GalleryPhotoViewer:
+      type: object
+      properties:
+        liked:
+          type: boolean
+          readOnly: true
+        selected:
+          type: boolean
+          readOnly: true
+          description: In the current user's photo selection.
+      required:
+      - liked
+      - selected
+    GalleryPhotoWork:
+      type: object
+      properties:
+        display_text:
+          type: string
+          readOnly: true
+          nullable: true
+        author:
+          allOf:
+          - $ref: '#/components/schemas/Author'
+          readOnly: true
+        dating:
+          allOf:
+          - $ref: '#/components/schemas/Dating'
+          readOnly: true
+        location:
+          allOf:
+          - $ref: '#/components/schemas/Location'
+          readOnly: true
+      required:
+      - author
+      - dating
+      - display_text
+      - location
+    GeneralStatistics:
+      type: object
+      properties:
+        photos_count:
+          type: integer
+          readOnly: true
+        contributing_users_count:
+          type: integer
+          readOnly: true
+        photos_geotagged_count:
+          type: integer
+          readOnly: true
+        rephotos_count:
+          type: integer
+          readOnly: true
+        rephotographing_users_count:
+          type: integer
+          readOnly: true
+        photos_with_rephotos_count:
+          type: integer
+          readOnly: true
+        person_annotation_count:
+          type: integer
+          readOnly: true
+        person_annotation_count_with_person_album:
+          type: integer
+          readOnly: true
+        person_annotation_count_with_subject_data:
+          type: integer
+          readOnly: true
+      required:
+      - contributing_users_count
+      - person_annotation_count
+      - person_annotation_count_with_person_album
+      - person_annotation_count_with_subject_data
+      - photos_count
+      - photos_geotagged_count
+      - photos_with_rephotos_count
+      - rephotographing_users_count
+      - rephotos_count
+    Geotag:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        location:
+          allOf:
+          - $ref: '#/components/schemas/GeotagLocation'
+          readOnly: true
+        author:
+          allOf:
+          - $ref: '#/components/schemas/ProfileLink'
+          readOnly: true
+          nullable: true
+        origin:
+          type: string
+          nullable: true
+          readOnly: true
+        type:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - author
+      - created_at
+      - id
+      - location
+      - origin
+      - type
+    GeotagConfirmation:
+      type: object
+      properties:
+        geotagger_count:
+          type: integer
+          readOnly: true
+      required:
+      - geotagger_count
+    GeotagLocation:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+          readOnly: true
+        lon:
+          type: number
+          format: double
+          readOnly: true
+        azimuth:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        is_correct:
+          type: boolean
+          readOnly: true
+          description: The location is part of the photo's estimated location.
+        azimuth_correct:
+          type: boolean
+          readOnly: true
+          description: The azimuth is part of the photo's estimated azimuth.
+      required:
+      - azimuth
+      - azimuth_correct
+      - is_correct
+      - lat
+      - lon
+    GeotagResult:
+      type: object
+      properties:
+        geotag:
+          allOf:
+          - $ref: '#/components/schemas/Geotag'
+          readOnly: true
+        points:
+          type: integer
+          readOnly: true
+        photo_location:
+          allOf:
+          - $ref: '#/components/schemas/EstimatedLocation'
+          readOnly: true
+          description: The photo's location estimated from all geotags.
+        geotagger_count:
+          type: integer
+          readOnly: true
+        feedback_message:
+          type: string
+          readOnly: true
+        flip:
+          allOf:
+          - $ref: '#/components/schemas/FlipSuggestion'
+          nullable: true
+          readOnly: true
+      required:
+      - feedback_message
+      - flip
+      - geotag
+      - geotagger_count
+      - photo_location
+      - points
+    GeotaggingProgress:
+      type: object
+      properties:
+        user_seen_all:
+          type: boolean
+          readOnly: true
+          description: The user has geotagged or skipped every photo; this one is
+            shown again.
+        nothing_more_to_show:
+          type: boolean
+          readOnly: true
+          description: Not even photos skipped in earlier sessions or without a correct
+            geotag from the user are left.
+      required:
+      - nothing_more_to_show
+      - user_seen_all
+    GeotaggingState:
+      type: object
+      properties:
+        geotagger_count:
+          type: integer
+        geotagger_with_azimuth_count:
+          type: integer
+        viewer_can_confirm_location:
+          type: boolean
+      required:
+      - geotagger_count
+      - geotagger_with_azimuth_count
+      - viewer_can_confirm_location
+    InvertState:
+      type: object
+      properties:
+        consensus:
+          type: boolean
+          readOnly: true
+          nullable: true
+        mine:
+          type: boolean
+          readOnly: true
+          nullable: true
+      required:
+      - consensus
+      - mine
+    Item:
+      type: object
+      description: 'This copy of the photo: where it comes from and under which licence.'
+      properties:
+        source:
+          allOf:
+          - $ref: '#/components/schemas/Source'
+          readOnly: true
+          nullable: true
+        source_key:
+          type: string
+          readOnly: true
+          nullable: true
+        source_url:
+          type: string
+          readOnly: true
+          nullable: true
+        licence:
+          allOf:
+          - $ref: '#/components/schemas/Licence'
+          readOnly: true
+          nullable: true
+        types:
+          type: string
+          readOnly: true
+          nullable: true
+        source_texts:
+          allOf:
+          - $ref: '#/components/schemas/SourceTexts'
+          readOnly: true
+        reverse_side:
+          allOf:
+          - $ref: '#/components/schemas/PhotoLink'
+          readOnly: true
+          nullable: true
+        video:
+          allOf:
+          - $ref: '#/components/schemas/VideoStill'
+          nullable: true
+          readOnly: true
+      required:
+      - licence
+      - reverse_side
+      - source
+      - source_key
+      - source_texts
+      - source_url
+      - types
+      - video
+    Leaderboard:
+      type: object
+      description: Top users. ``me`` is the current user's position, null for anonymous
+        visitors.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaderboardEntry'
+          readOnly: true
+        me:
+          allOf:
+          - $ref: '#/components/schemas/LeaderboardPosition'
+          readOnly: true
+          nullable: true
+      required:
+      - me
+      - results
+    LeaderboardEntry:
+      type: object
+      properties:
+        position:
+          type: integer
+          readOnly: true
+        score:
+          type: integer
+          readOnly: true
+        user:
+          allOf:
+          - $ref: '#/components/schemas/ProfileLink'
+          readOnly: true
+      required:
+      - position
+      - score
+      - user
+    LeaderboardPosition:
+      type: object
+      properties:
+        position:
+          type: integer
+          readOnly: true
+        score:
+          type: integer
+          readOnly: true
+      required:
+      - position
+      - score
+    Licence:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        url:
+          type: string
+          format: uri
+          nullable: true
+          maxLength: 200
+        image_url:
+          type: string
+          format: uri
+          nullable: true
+          maxLength: 200
+      required:
+      - id
+      - name
+    Location:
+      type: object
+      description: Where the photo was taken. ``azimuth`` 0 is north; missing values
+        are null.
+      properties:
+        lat:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        lon:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        azimuth:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        address:
+          type: string
+          readOnly: true
+          nullable: true
+        confidence:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+        azimuth_confidence:
+          type: number
+          format: double
+          readOnly: true
+          nullable: true
+      required:
+      - address
+      - azimuth
+      - azimuth_confidence
+      - confidence
+      - lat
+      - lon
+    MapPagination:
+      type: object
+      properties:
+        limit:
+          type: integer
+          readOnly: true
+        total:
+          type: integer
+          readOnly: true
+          description: All matching photos in the area, also those beyond limit.
+      required:
+      - limit
+      - total
+    MapPhotos:
+      type: object
+      description: Serializes ``ajapaik.types.MapPhotos``.
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GalleryPhoto'
+          readOnly: true
+        pagination:
+          allOf:
+          - $ref: '#/components/schemas/MapPagination'
+          readOnly: true
+      required:
+      - pagination
+      - results
+    MapTypeEnum:
+      enum:
+      - google_map
+      - google_satellite
+      - open_street_map
+      - old_maps
+      - no_map
+      type: string
+      description: |-
+        * `google_map` - google_map
+        * `google_satellite` - google_satellite
+        * `open_street_map` - open_street_map
+        * `old_maps` - old_maps
+        * `no_map` - no_map
+    Media:
+      type: object
+      description: |-
+        The image of a photo, served through the IIIF 3.0 Image API.
+
+        Flips, inversions and rotations are already applied to the stored image; ``version`` changes
+        with them and should be appended to image URLs as ``?v=`` for cache busting.
+      properties:
+        iiif_service_url:
+          type: string
+          readOnly: true
+        version:
+          type: string
+          readOnly: true
+        width:
+          type: integer
+          readOnly: true
+          nullable: true
+        height:
+          type: integer
+          readOnly: true
+          nullable: true
+        aspect_ratio:
+          type: number
+          format: double
+          nullable: true
+          readOnly: true
+      required:
+      - aspect_ratio
+      - height
+      - iiif_service_url
+      - version
+      - width
+    MyAlbumListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        photo_count:
+          type: integer
+          readOnly: true
+      required:
+      - id
+      - name
+      - photo_count
+    MyImport:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        created:
+          type: string
+          format: date-time
+          readOnly: true
+        photo_count:
+          type: integer
+          readOnly: true
+      required:
+      - created
+      - id
+      - name
+      - photo_count
+    NewAccountRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          minLength: 1
+          maxLength: 254
+        first_name:
+          type: string
+          minLength: 1
+          maxLength: 30
+        last_name:
+          type: string
+          minLength: 1
+          maxLength: 30
+        password:
+          type: string
+          minLength: 1
+        captcha:
+          type: string
+      required:
+      - email
+      - first_name
+      - last_name
+      - password
+    NewCommentRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: Markdown.
+          maxLength: 3000
+        reply_to:
+          type: integer
+          nullable: true
+          description: Id of the top-level comment to reply to.
+      required:
+      - text
+    NewDatingRequest:
+      type: object
+      properties:
+        raw:
+          type: string
+          nullable: true
+          maxLength: 25
+        comment:
+          type: string
+          nullable: true
+        start:
+          type: string
+          format: date
+          nullable: true
+        start_approximate:
+          type: boolean
+        start_accuracy:
+          type: integer
+          nullable: true
+        end:
+          type: string
+          format: date
+          nullable: true
+        end_approximate:
+          type: boolean
+        end_accuracy:
+          type: integer
+          nullable: true
+    NewFaceAnnotationRequest:
+      type: object
+      properties:
+        box:
+          $ref: '#/components/schemas/FaceBoxRequest'
+        subject_id:
+          type: integer
+          nullable: true
+          description: Id of the person album.
+        subject_data:
+          allOf:
+          - $ref: '#/components/schemas/SubjectDataRequest'
+          nullable: true
+      required:
+      - box
+    NewGeotagOriginEnum:
+      enum:
+      - game
+      - map_view
+      - gallery
+      - permalink
+      type: string
+      description: |-
+        * `game` - game
+        * `map_view` - map_view
+        * `gallery` - gallery
+        * `permalink` - permalink
+    NewGeotagRequest:
+      type: object
+      description: A geotag suggested by the current user. ``azimuth`` is in degrees,
+        0 is north.
+      properties:
+        lat:
+          type: number
+          format: double
+          maximum: 85
+          minimum: -85.05115
+        lon:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        azimuth:
+          type: number
+          format: double
+          maximum: 360
+          minimum: 0
+          nullable: true
+        azimuth_line_end:
+          allOf:
+          - $ref: '#/components/schemas/PointRequest'
+          nullable: true
+        origin:
+          $ref: '#/components/schemas/NewGeotagOriginEnum'
+        type:
+          allOf:
+          - $ref: '#/components/schemas/NewGeotagTypeEnum'
+          default: map
+        map_type:
+          allOf:
+          - $ref: '#/components/schemas/MapTypeEnum'
+          default: open_street_map
+        zoom_level:
+          type: integer
+          minimum: 0
+          nullable: true
+        hint_used:
+          type: boolean
+          default: false
+        photo_flipped:
+          type: boolean
+          default: false
+          description: The user flipped the photo horizontally, which also suggests
+            flipping it.
+      required:
+      - lat
+      - lon
+      - origin
+    NewGeotagTypeEnum:
+      enum:
+      - map
+      - streetview
+      type: string
+      description: |-
+        * `map` - map
+        * `streetview` - streetview
+    NewObjectAnnotationRequest:
+      type: object
+      properties:
+        wikidata_id:
+          type: string
+          minLength: 1
+          description: A Wikidata item id, e.g. "Q726".
+          pattern: ^Q[1-9][0-9]*$
+        box:
+          $ref: '#/components/schemas/ObjectBoxRequest'
+      required:
+      - box
+      - wikidata_id
+    NewPersonRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        date_of_birth:
+          type: string
+          format: date
+          nullable: true
+        gender:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/PersonGenderEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        is_public_figure:
+          type: boolean
+          default: false
+        description:
+          type: string
+          nullable: true
+          description: Other names and remarks that help tell people apart.
+          maxLength: 2047
+      required:
+      - name
+    NewPhotoRequest:
+      type: object
+      description: |-
+        A historic photo upload (multipart); needs ``profile`` in the context to check the albums.
+
+        A photo uploaded by its author is credited to the uploader under CC BY 4.0; ``author`` and
+        ``licence_id`` are then ignored.
+      properties:
+        image:
+          type: string
+          format: binary
+        description:
+          type: string
+          minLength: 1
+        uploader_is_author:
+          type: boolean
+          default: false
+        author:
+          type: string
+          default: ''
+          maxLength: 255
+        licence_id:
+          type: integer
+          nullable: true
+        album_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: The user's own albums, public albums and open albums; not import
+            albums.
+          minItems: 1
+      required:
+      - album_ids
+      - description
+      - image
+    NewRephotoRequest:
+      type: object
+      description: A rephoto upload (multipart). Camera angles are as reported by
+        the device.
+      properties:
+        image:
+          type: string
+          format: binary
+        cropped_image:
+          type: string
+          format: binary
+          description: The rephoto cropped to match the original; replaces scale_factor.
+        lat:
+          type: number
+          format: double
+          maximum: 85
+          minimum: -85.05115
+        lon:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+        yaw:
+          type: number
+          format: double
+        pitch:
+          type: number
+          format: double
+        roll:
+          type: number
+          format: double
+        gps_accuracy:
+          type: number
+          format: double
+          minimum: 0
+          description: Metres.
+        scale_factor:
+          type: number
+          format: double
+          minimum: 0
+        overlay_flipped:
+          type: boolean
+          default: false
+          description: The original was mirrored while rephotographing.
+        description:
+          type: string
+        date_text:
+          type: string
+          minLength: 1
+          maxLength: 255
+        captured_at:
+          type: string
+          format: date-time
+        client_upload_id:
+          type: string
+          minLength: 1
+          description: Client-generated id; retrying an upload with the same id returns
+            the rephoto created first.
+          maxLength: 255
+      required:
+      - image
+    NewTranscriptionRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 5000
+      required:
+      - text
+    NewVideoStillRequest:
+      type: object
+      description: Needs ``profile`` in the context to check the album.
+      properties:
+        album_id:
+          type: integer
+          minimum: 1
+          description: A curated album the user may add photos to; the still is added
+            to it.
+        timestamp_ms:
+          type: integer
+          minimum: 0
+          description: Time of the frame from the start of the video.
+      required:
+      - album_id
+      - timestamp_ms
+    NextPhotoToGeotag:
+      type: object
+      description: The next photo of the geotagging game; ``photo`` and ``geotagging``
+        are null when there are no photos.
+      properties:
+        photo:
+          allOf:
+          - $ref: '#/components/schemas/PhotoDetail'
+          readOnly: true
+          nullable: true
+        geotagging:
+          allOf:
+          - $ref: '#/components/schemas/GeotaggingState'
+          readOnly: true
+          nullable: true
+        progress:
+          allOf:
+          - $ref: '#/components/schemas/GeotaggingProgress'
+          readOnly: true
+      required:
+      - geotagging
+      - photo
+      - progress
+    NextSimilarPhotoPair:
+      type: object
+      properties:
+        pair:
+          allOf:
+          - $ref: '#/components/schemas/SimilarPhotoPair'
+          readOnly: true
+          nullable: true
+      required:
+      - pair
+    NullEnum:
+      enum:
+      - null
+    ObjectAnnotation:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        origin:
+          allOf:
+          - $ref: '#/components/schemas/ObjectAnnotationOriginEnum'
+          readOnly: true
+        author:
+          allOf:
+          - $ref: '#/components/schemas/ProfileLink'
+          readOnly: true
+        box:
+          allOf:
+          - $ref: '#/components/schemas/ObjectBox'
+          readOnly: true
+        label:
+          allOf:
+          - $ref: '#/components/schemas/ObjectLabel'
+          readOnly: true
+        viewer:
+          allOf:
+          - $ref: '#/components/schemas/ObjectViewer'
+          readOnly: true
+          nullable: true
+          description: Null when not logged in.
+      required:
+      - author
+      - box
+      - created_at
+      - id
+      - label
+      - origin
+      - viewer
+    ObjectAnnotationOriginEnum:
+      enum:
+      - user
+      - algorithm
+      type: string
+      description: |-
+        * `user` - user
+        * `algorithm` - algorithm
+    ObjectBox:
+      type: object
+      description: Pixels of the original image; (x1, y1) is the top left corner.
+      properties:
+        x1:
+          type: number
+          format: double
+          minimum: 0
+        y1:
+          type: number
+          format: double
+          minimum: 0
+        x2:
+          type: number
+          format: double
+          minimum: 0
+        y2:
+          type: number
+          format: double
+          minimum: 0
+      required:
+      - x1
+      - x2
+      - y1
+      - y2
+    ObjectBoxRequest:
+      type: object
+      description: Pixels of the original image; (x1, y1) is the top left corner.
+      properties:
+        x1:
+          type: number
+          format: double
+          minimum: 0
+        y1:
+          type: number
+          format: double
+          minimum: 0
+        x2:
+          type: number
+          format: double
+          minimum: 0
+        y2:
+          type: number
+          format: double
+          minimum: 0
+      required:
+      - x1
+      - x2
+      - y1
+      - y2
+    ObjectFeedback:
+      type: object
+      properties:
+        is_correct:
+          type: boolean
+          readOnly: true
+        alternative_label:
+          allOf:
+          - $ref: '#/components/schemas/ObjectLabel'
+          readOnly: true
+          nullable: true
+      required:
+      - alternative_label
+      - is_correct
+    ObjectFeedbackRequestRequest:
+      type: object
+      properties:
+        is_correct:
+          type: boolean
+        alternative_wikidata_id:
+          type: string
+          nullable: true
+          minLength: 1
+          pattern: ^Q[1-9][0-9]*$
+      required:
+      - is_correct
+    ObjectLabel:
+      type: object
+      properties:
+        wikidata_id:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          nullable: true
+          readOnly: true
+          description: In the active language when available.
+        url:
+          type: string
+          readOnly: true
+          description: The item page in the configured Wikidata instance.
+      required:
+      - name
+      - url
+      - wikidata_id
+    ObjectViewer:
+      type: object
+      properties:
+        can_edit:
+          type: boolean
+          readOnly: true
+          description: The user added it less than 24 hours ago and may change its
+            label.
+        feedback:
+          allOf:
+          - $ref: '#/components/schemas/ObjectFeedback'
+          readOnly: true
+          nullable: true
+      required:
+      - can_edit
+      - feedback
+    PaginatedAlbumChoiceList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/AlbumChoice'
+    PaginatedCommentThreadList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/CommentThread'
+    PaginatedGalleryPhotoList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/GalleryPhoto'
+    PaginatedGeotagList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Geotag'
+    PaginatedMyAlbumListItemList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyAlbumListItem'
+    PaginatedMyImportList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyImport'
+    PaginatedPersonDetailList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PersonDetail'
+    PaginatedRephotoList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rephoto'
+    PaginatedSimilarPhotoList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/SimilarPhoto'
+    PaginatedTranscriptionList:
+      type: object
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=400&limit=100
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?offset=200&limit=100
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Transcription'
+    PasswordResetRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+          minLength: 1
+          maxLength: 254
+      required:
+      - email
+    PatchedCommentTextRequest:
+      type: object
+      properties:
+        text:
+          type: string
+          minLength: 1
+          description: Markdown.
+          maxLength: 3000
+    PatchedFaceAnnotationChangeRequest:
+      type: object
+      description: Suggest who is depicted, their age group and gender, or both.
+      properties:
+        subject_id:
+          type: integer
+          description: Id of the person album.
+        subject_data:
+          $ref: '#/components/schemas/SubjectDataRequest'
+    PatchedObjectLabelRequestRequest:
+      type: object
+      properties:
+        wikidata_id:
+          type: string
+          minLength: 1
+          description: A Wikidata item id, e.g. "Q726".
+          pattern: ^Q[1-9][0-9]*$
+    PatchedPhotoSelectionChangesRequest:
+      type: object
+      properties:
+        add:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: Photo ids to select.
+          maxItems: 10000
+        remove:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: Photo ids to unselect; applied after add.
+          maxItems: 10000
+    PatchedProfileSettingsChangesRequest:
+      type: object
+      description: 'Partial update: omitted settings are left unchanged; null is not
+        accepted.'
+      properties:
+        display_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        preferred_language:
+          $ref: '#/components/schemas/PreferredLanguageEnum'
+        newsletter_consent:
+          type: boolean
+        wikimedia_commons_rephoto_upload_consent:
+          type: boolean
+    Person:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+      required:
+      - id
+      - name
+    PersonDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        date_of_birth:
+          type: string
+          format: date
+          nullable: true
+        gender:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/PersonGenderEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        is_public_figure:
+          type: boolean
+        description:
+          type: string
+          nullable: true
+          maxLength: 2047
+        photo_count:
+          type: integer
+          readOnly: true
+      required:
+      - gender
+      - id
+      - name
+      - photo_count
+    PersonGenderEnum:
+      enum:
+      - female
+      - male
+      type: string
+      description: |-
+        * `female` - female
+        * `male` - male
+    PhotoAlbum:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        type:
+          allOf:
+          - $ref: '#/components/schemas/PhotoAlbumTypeEnum'
+          readOnly: true
+      required:
+      - id
+      - name
+      - type
+    PhotoAlbumTypeEnum:
+      enum:
+      - curated
+      - collection
+      type: string
+      description: |-
+        * `curated` - curated
+        * `collection` - collection
+    PhotoAnnotations:
+      type: object
+      properties:
+        faces:
+          type: array
+          items:
+            $ref: '#/components/schemas/FaceAnnotation'
+          readOnly: true
+        objects:
+          type: array
+          items:
+            $ref: '#/components/schemas/ObjectAnnotation'
+          readOnly: true
+        people_without_face:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+          readOnly: true
+          description: People linked to the photo without a marked face.
+      required:
+      - faces
+      - objects
+      - people_without_face
+    PhotoCategories:
+      type: object
+      description: The majority view of all users and the current user's latest suggestion.
+      properties:
+        scene:
+          allOf:
+          - $ref: '#/components/schemas/SceneState'
+          readOnly: true
+        viewpoint_elevation:
+          allOf:
+          - $ref: '#/components/schemas/ViewpointElevationState'
+          readOnly: true
+      required:
+      - scene
+      - viewpoint_elevation
+    PhotoDating:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        profile_id:
+          type: integer
+          nullable: true
+          readOnly: true
+        full_name:
+          type: string
+          readOnly: true
+          nullable: true
+        raw:
+          type: string
+          readOnly: true
+          nullable: true
+        comment:
+          type: string
+          readOnly: true
+          nullable: true
+        start:
+          type: string
+          format: date
+          readOnly: true
+        start_approximate:
+          type: boolean
+          readOnly: true
+        start_accuracy:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DatingAccuracyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        end:
+          type: string
+          format: date
+          readOnly: true
+        end_approximate:
+          type: boolean
+          readOnly: true
+        end_accuracy:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/DatingAccuracyEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        created:
+          type: string
+          format: date-time
+          readOnly: true
+        confirmation_count:
+          type: integer
+          readOnly: true
+        this_user_has_confirmed:
+          type: boolean
+          readOnly: true
+      required:
+      - comment
+      - confirmation_count
+      - created
+      - end
+      - end_accuracy
+      - end_approximate
+      - full_name
+      - id
+      - profile_id
+      - raw
+      - start
+      - start_accuracy
+      - start_approximate
+      - this_user_has_confirmed
+    PhotoDetail:
+      type: object
+      description: Serializes ``ajapaik.photo_service.PhotoDetail``. ``viewer`` is
+        null for anonymous visitors.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        canonical_url:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        work:
+          allOf:
+          - $ref: '#/components/schemas/Work'
+          readOnly: true
+        item:
+          allOf:
+          - $ref: '#/components/schemas/Item'
+          readOnly: true
+        media:
+          allOf:
+          - $ref: '#/components/schemas/Media'
+          readOnly: true
+        uploader:
+          allOf:
+          - $ref: '#/components/schemas/ProfileLink'
+          readOnly: true
+          nullable: true
+        albums:
+          type: array
+          items:
+            $ref: '#/components/schemas/PhotoAlbum'
+          readOnly: true
+        stats:
+          allOf:
+          - $ref: '#/components/schemas/PhotoStats'
+          readOnly: true
+        viewer:
+          allOf:
+          - $ref: '#/components/schemas/PhotoViewer'
+          readOnly: true
+          nullable: true
+      required:
+      - albums
+      - canonical_url
+      - created_at
+      - id
+      - item
+      - media
+      - stats
+      - uploader
+      - viewer
+      - work
+    PhotoLike:
+      type: object
+      description: Serializes ``ajapaik.photo_service.PhotoLikeState``; ``like_count``
+        counts a love twice.
+      properties:
+        liked:
+          type: boolean
+          readOnly: true
+        loved:
+          type: boolean
+          readOnly: true
+        like_count:
+          type: integer
+          readOnly: true
+      required:
+      - like_count
+      - liked
+      - loved
+    PhotoLikeRequestLevelEnum:
+      enum:
+      - like
+      - love
+      type: string
+      description: |-
+        * `like` - like
+        * `love` - love
+    PhotoLikeRequestRequest:
+      type: object
+      properties:
+        level:
+          $ref: '#/components/schemas/PhotoLikeRequestLevelEnum'
+      required:
+      - level
+    PhotoLink:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        canonical_url:
+          type: string
+          readOnly: true
+      required:
+      - canonical_url
+      - id
+    PhotoSelection:
+      type: object
+      description: Serializes ``ajapaik.photo_selection_service.PhotoSelection``;
+        shared with the legacy selection.
+      properties:
+        photo_ids:
+          type: array
+          items:
+            type: integer
+          readOnly: true
+          description: Ascending.
+        updated_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+      required:
+      - photo_ids
+      - updated_at
+    PhotoSimilarityReviewRequest:
+      type: object
+      properties:
+        photo_ids:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: Every pair of these photos gets the similarity type.
+          maxItems: 10
+          minItems: 2
+        similarity_type:
+          $ref: '#/components/schemas/SimilarityTypeEnum'
+      required:
+      - photo_ids
+      - similarity_type
+    PhotoSimilarityReviewResult:
+      type: object
+      properties:
+        points:
+          type: integer
+          readOnly: true
+      required:
+      - points
+    PhotoStats:
+      type: object
+      properties:
+        view_count:
+          type: integer
+          readOnly: true
+        like_count:
+          type: integer
+          readOnly: true
+        comment_count:
+          type: integer
+          readOnly: true
+          nullable: true
+        rephoto_count:
+          type: integer
+          readOnly: true
+        geotag_count:
+          type: integer
+          readOnly: true
+        dating_count:
+          type: integer
+          readOnly: true
+        transcription_count:
+          type: integer
+          readOnly: true
+        annotation_count:
+          type: integer
+          readOnly: true
+      required:
+      - annotation_count
+      - comment_count
+      - dating_count
+      - geotag_count
+      - like_count
+      - rephoto_count
+      - transcription_count
+      - view_count
+    PhotoTransformations:
+      type: object
+      description: Flip, invert and rotation applied to the stored image by majority,
+        and the current user's latest suggestion.
+      properties:
+        flip:
+          allOf:
+          - $ref: '#/components/schemas/FlipState'
+          readOnly: true
+        invert:
+          allOf:
+          - $ref: '#/components/schemas/InvertState'
+          readOnly: true
+        rotation:
+          allOf:
+          - $ref: '#/components/schemas/RotationState'
+          readOnly: true
+        media:
+          allOf:
+          - $ref: '#/components/schemas/Media'
+          readOnly: true
+      required:
+      - flip
+      - invert
+      - media
+      - rotation
+    PhotoViewer:
+      type: object
+      properties:
+        liked:
+          type: boolean
+          readOnly: true
+        loved:
+          type: boolean
+          readOnly: true
+        has_geotagged:
+          type: boolean
+          readOnly: true
+        selected:
+          type: boolean
+          readOnly: true
+          description: In the current user's photo selection.
+      required:
+      - has_geotagged
+      - liked
+      - loved
+      - selected
+    PointRequest:
+      type: object
+      properties:
+        lat:
+          type: number
+          format: double
+          maximum: 85
+          minimum: -85.05115
+        lon:
+          type: number
+          format: double
+          maximum: 180
+          minimum: -180
+      required:
+      - lat
+      - lon
+    PreferredLanguageEnum:
+      enum:
+      - et
+      - lv
+      - lt
+      - en
+      - fi
+      - sv
+      - ru
+      - fr
+      type: string
+      description: |-
+        * `et` - et
+        * `lv` - lv
+        * `lt` - lt
+        * `en` - en
+        * `fi` - fi
+        * `sv` - sv
+        * `ru` - ru
+        * `fr` - fr
+    ProfileContributions:
+      type: object
+      properties:
+        action_count:
+          type: integer
+          readOnly: true
+          description: All contributions; a rephoto counts twice.
+        commented_photos:
+          type: integer
+        uploaded_photos:
+          type: integer
+        dated_photos:
+          type: integer
+        face_annotations:
+          type: integer
+        face_annotated_photos:
+          type: integer
+        geotagged_photos:
+          type: integer
+        confirmed_photo_locations:
+          type: integer
+        object_annotations:
+          type: integer
+        object_annotated_photos:
+          type: integer
+        liked_photos:
+          type: integer
+        categorized_photos:
+          type: integer
+        rephotos:
+          type: integer
+        rephotographed_photos:
+          type: integer
+        similar_photo_suggestions:
+          type: integer
+        transcribed_photos:
+          type: integer
+      required:
+      - action_count
+      - categorized_photos
+      - commented_photos
+      - confirmed_photo_locations
+      - dated_photos
+      - face_annotated_photos
+      - face_annotations
+      - geotagged_photos
+      - liked_photos
+      - object_annotated_photos
+      - object_annotations
+      - rephotographed_photos
+      - rephotos
+      - similar_photo_suggestions
+      - transcribed_photos
+      - uploaded_photos
+    ProfileLink:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+        profile_url:
+          type: string
+          readOnly: true
+      required:
+      - display_name
+      - id
+      - profile_url
+    RegistrationResult:
+      type: object
+      properties:
+        email_verification_required:
+          type: boolean
+          readOnly: true
+        session:
+          allOf:
+          - $ref: '#/components/schemas/Session'
+          readOnly: true
+      required:
+      - email_verification_required
+      - session
+    Rephoto:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        canonical_url:
+          type: string
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        captured_at:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+        author:
+          allOf:
+          - $ref: '#/components/schemas/ProfileLink'
+          readOnly: true
+          nullable: true
+        licence:
+          allOf:
+          - $ref: '#/components/schemas/Licence'
+          readOnly: true
+          nullable: true
+        media:
+          allOf:
+          - $ref: '#/components/schemas/Media'
+          readOnly: true
+        camera:
+          allOf:
+          - $ref: '#/components/schemas/Camera'
+          readOnly: true
+      required:
+      - author
+      - camera
+      - canonical_url
+      - captured_at
+      - created_at
+      - id
+      - licence
+      - media
+    Rephotographer:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        display_name:
+          type: string
+          readOnly: true
+      required:
+      - display_name
+      - id
+    RotationEnum:
+      enum:
+      - 0
+      - 90
+      - 180
+      - 270
+      type: integer
+      description: |-
+        * `0` - 0
+        * `90` - 90
+        * `180` - 180
+        * `270` - 270
+    RotationState:
+      type: object
+      properties:
+        consensus:
+          type: integer
+          readOnly: true
+          nullable: true
+          description: Degrees clockwise, applied after mirroring, as in IIIF Image
+            API 3.
+        mine:
+          type: integer
+          readOnly: true
+          nullable: true
+      required:
+      - consensus
+      - mine
+    SceneEnum:
+      enum:
+      - interior
+      - exterior
+      type: string
+      description: |-
+        * `interior` - interior
+        * `exterior` - exterior
+    SceneState:
+      type: object
+      properties:
+        consensus:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SceneEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        mine:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SceneEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - consensus
+      - mine
+    Session:
+      type: object
+      description: Serializes ``ajapaik_profile.services.CurrentSession``.
+      properties:
+        is_authenticated:
+          type: boolean
+          readOnly: true
+        language:
+          type: string
+          readOnly: true
+        user:
+          allOf:
+          - $ref: '#/components/schemas/CurrentUser'
+          readOnly: true
+          nullable: true
+      required:
+      - is_authenticated
+      - language
+      - user
+    SimilarPhoto:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        photo:
+          allOf:
+          - $ref: '#/components/schemas/GalleryPhoto'
+          readOnly: true
+        similarity_type:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/SimilarityTypeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        confirmed:
+          type: boolean
+          readOnly: true
+      required:
+      - confirmed
+      - id
+      - photo
+      - similarity_type
+    SimilarPhotoPair:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        first_photo:
+          allOf:
+          - $ref: '#/components/schemas/GalleryPhoto'
+          readOnly: true
+        second_photo:
+          allOf:
+          - $ref: '#/components/schemas/GalleryPhoto'
+          readOnly: true
+        similarity_type:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/SimilarityTypeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - first_photo
+      - id
+      - second_photo
+      - similarity_type
+    SimilarityTypeEnum:
+      enum:
+      - different
+      - similar
+      - duplicate
+      type: string
+      description: |-
+        * `different` - different
+        * `similar` - similar
+        * `duplicate` - duplicate
+    Source:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        description:
+          type: string
+          nullable: true
+      required:
+      - id
+      - name
+    SourceEnum:
+      enum:
+      - consensus
+      - ai_suggestion
+      type: string
+      description: |-
+        * `consensus` - consensus
+        * `ai_suggestion` - ai_suggestion
+    SourceTexts:
+      type: object
+      description: Texts as received from the source archive (MUIS).
+      properties:
+        title:
+          type: string
+          readOnly: true
+          nullable: true
+        comment:
+          type: string
+          readOnly: true
+          nullable: true
+        event_description_set_note:
+          type: string
+          readOnly: true
+          nullable: true
+        text_on_object:
+          type: string
+          readOnly: true
+          nullable: true
+        legends_and_descriptions:
+          type: string
+          readOnly: true
+          nullable: true
+      required:
+      - comment
+      - event_description_set_note
+      - legends_and_descriptions
+      - text_on_object
+      - title
+    SubjectData:
+      type: object
+      description: Age group and gender of the depicted person; null when not given.
+      properties:
+        age:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/AgeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        gender:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SubjectGenderEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - age
+      - gender
+    SubjectDataRequest:
+      type: object
+      description: Age group and gender of the depicted person; null when not given.
+      properties:
+        age:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/AgeEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        gender:
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/SubjectGenderEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - age
+      - gender
+    SubjectGenderEnum:
+      enum:
+      - female
+      - male
+      - unknown
+      - not_applicable
+      type: string
+      description: |-
+        * `female` - female
+        * `male` - male
+        * `unknown` - unknown
+        * `not_applicable` - not_applicable
+    SuggestionResult:
+      type: object
+      properties:
+        status:
+          allOf:
+          - $ref: '#/components/schemas/SuggestionResultStatusEnum'
+          readOnly: true
+        consensus_follows_suggestion:
+          type: boolean
+          readOnly: true
+        points:
+          type: integer
+          readOnly: true
+      required:
+      - consensus_follows_suggestion
+      - points
+      - status
+    SuggestionResultStatusEnum:
+      enum:
+      - saved
+      - changed
+      - already_suggested
+      type: string
+      description: |-
+        * `saved` - saved
+        * `changed` - changed
+        * `already_suggested` - already_suggested
+    Transcription:
+      type: object
+      description: A transcription annotated by ``get_photo_transcriptions``. The
+        context holds ``profile`` or None.
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        text:
+          type: string
+          nullable: true
+          maxLength: 5000
+        author:
+          allOf:
+          - $ref: '#/components/schemas/ProfileLink'
+          readOnly: true
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+        modified_at:
+          type: string
+          format: date-time
+          readOnly: true
+        confirmation_count:
+          type: integer
+          readOnly: true
+          description: Includes the author, who confirms their own text when submitting
+            it.
+        viewer:
+          allOf:
+          - $ref: '#/components/schemas/TranscriptionViewer'
+          nullable: true
+          readOnly: true
+          description: Null for anonymous visitors.
+      required:
+      - author
+      - confirmation_count
+      - created_at
+      - id
+      - modified_at
+      - viewer
+    TranscriptionSubmission:
+      type: object
+      description: '``confirmed_existing``: another user had submitted the same text,
+        which was confirmed instead.'
+      properties:
+        status:
+          allOf:
+          - $ref: '#/components/schemas/TranscriptionSubmissionStatusEnum'
+          readOnly: true
+        transcription:
+          allOf:
+          - $ref: '#/components/schemas/Transcription'
+          readOnly: true
+      required:
+      - status
+      - transcription
+    TranscriptionSubmissionStatusEnum:
+      enum:
+      - added
+      - updated
+      - confirmed_existing
+      type: string
+      description: |-
+        * `added` - added
+        * `updated` - updated
+        * `confirmed_existing` - confirmed_existing
+    TranscriptionViewer:
+      type: object
+      properties:
+        confirmed:
+          type: boolean
+          readOnly: true
+        is_author:
+          type: boolean
+          readOnly: true
+      required:
+      - confirmed
+      - is_author
+    TransformationChangesRequest:
+      type: object
+      description: |-
+        The wanted state of the image as in IIIF Image API 3, not a change relative to its current state.
+
+        An omitted field keeps its current value, so sending only flip mirrors the image and keeps its rotation.
+      properties:
+        flip:
+          type: boolean
+          description: Mirrored horizontally before rotating, as in IIIF Image API
+            3.
+        invert:
+          type: boolean
+          description: Negative turned positive.
+        rotation:
+          allOf:
+          - $ref: '#/components/schemas/RotationEnum'
+          description: |-
+            Degrees clockwise, applied after mirroring, as in IIIF Image API 3.
+
+            * `0` - 0
+            * `90` - 90
+            * `180` - 180
+            * `270` - 270
+    TransformationResults:
+      type: object
+      properties:
+        flip:
+          allOf:
+          - $ref: '#/components/schemas/SuggestionResult'
+          readOnly: true
+          nullable: true
+        invert:
+          allOf:
+          - $ref: '#/components/schemas/SuggestionResult'
+          readOnly: true
+          nullable: true
+        rotation:
+          allOf:
+          - $ref: '#/components/schemas/SuggestionResult'
+          readOnly: true
+          nullable: true
+      required:
+      - flip
+      - invert
+      - rotation
+    TransformationSuggestionResults:
+      type: object
+      properties:
+        flip:
+          allOf:
+          - $ref: '#/components/schemas/FlipState'
+          readOnly: true
+        invert:
+          allOf:
+          - $ref: '#/components/schemas/InvertState'
+          readOnly: true
+        rotation:
+          allOf:
+          - $ref: '#/components/schemas/RotationState'
+          readOnly: true
+        media:
+          allOf:
+          - $ref: '#/components/schemas/Media'
+          readOnly: true
+          description: The image after the change; reload it with the new version.
+        results:
+          allOf:
+          - $ref: '#/components/schemas/TransformationResults'
+          readOnly: true
+          description: Null for fields not sent.
+      required:
+      - flip
+      - invert
+      - media
+      - results
+      - rotation
+    UserProfile:
+      type: object
+      description: |-
+        Serializes ``ajapaik.ajapaik_profile.services.ProfileSummary``.
+
+        ``user.id`` differs from the requested id when the requested profile was merged into another one.
+      properties:
+        user:
+          allOf:
+          - $ref: '#/components/schemas/ProfileLink'
+          readOnly: true
+        picture_url:
+          type: string
+          nullable: true
+          readOnly: true
+        points:
+          type: integer
+          readOnly: true
+        contributions:
+          allOf:
+          - $ref: '#/components/schemas/ProfileContributions'
+          readOnly: true
+      required:
+      - contributions
+      - picture_url
+      - points
+      - user
+    Video:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        author:
+          type: string
+          readOnly: true
+          nullable: true
+        date:
+          type: string
+          format: date
+          readOnly: true
+          nullable: true
+        source:
+          allOf:
+          - $ref: '#/components/schemas/Source'
+          readOnly: true
+          nullable: true
+        source_key:
+          type: string
+          readOnly: true
+          nullable: true
+        source_url:
+          type: string
+          format: uri
+          readOnly: true
+          nullable: true
+        file_url:
+          type: string
+          nullable: true
+          readOnly: true
+        width:
+          type: integer
+          readOnly: true
+        height:
+          type: integer
+          readOnly: true
+        cover_image_url:
+          type: string
+          nullable: true
+          readOnly: true
+      required:
+      - author
+      - cover_image_url
+      - date
+      - file_url
+      - height
+      - id
+      - name
+      - source
+      - source_key
+      - source_url
+      - width
+    VideoStill:
+      type: object
+      properties:
+        video_id:
+          type: integer
+          readOnly: true
+        timestamp_seconds:
+          type: number
+          format: double
+          readOnly: true
+      required:
+      - timestamp_seconds
+      - video_id
+    ViewpointElevationEnum:
+      enum:
+      - ground
+      - raised
+      - aerial
+      type: string
+      description: |-
+        * `ground` - ground
+        * `raised` - raised
+        * `aerial` - aerial
+    ViewpointElevationState:
+      type: object
+      properties:
+        consensus:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ViewpointElevationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        mine:
+          readOnly: true
+          nullable: true
+          oneOf:
+          - $ref: '#/components/schemas/ViewpointElevationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+      required:
+      - consensus
+      - mine
+    Work:
+      type: object
+      description: What the photo depicts and who made it.
+      properties:
+        title:
+          type: string
+          readOnly: true
+          nullable: true
+        display_text:
+          type: string
+          readOnly: true
+          nullable: true
+        description:
+          type: string
+          readOnly: true
+          nullable: true
+        description_original_language:
+          type: string
+          readOnly: true
+          nullable: true
+        author:
+          allOf:
+          - $ref: '#/components/schemas/Author'
+          readOnly: true
+        dating:
+          allOf:
+          - $ref: '#/components/schemas/Dating'
+          readOnly: true
+        location:
+          allOf:
+          - $ref: '#/components/schemas/Location'
+          readOnly: true
+        scene:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/SceneEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        viewpoint_elevation:
+          nullable: true
+          readOnly: true
+          oneOf:
+          - $ref: '#/components/schemas/ViewpointElevationEnum'
+          - $ref: '#/components/schemas/NullEnum'
+        keywords:
+          type: string
+          readOnly: true
+          nullable: true
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/Person'
+          readOnly: true
+      required:
+      - author
+      - dating
+      - description
+      - description_original_language
+      - display_text
+      - keywords
+      - location
+      - people
+      - scene
+      - title
+      - viewpoint_elevation
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionid

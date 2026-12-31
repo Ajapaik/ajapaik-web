@@ -5,6 +5,7 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.generics import ListAPIView
 from rest_framework.pagination import LimitOffsetPagination
@@ -15,6 +16,7 @@ from rest_framework.views import APIView
 from ajapaik.ajapaik.api_v2.base import V2APIMixin
 from ajapaik.ajapaik.api_v2.curator.serializers import (
     AlbumChoiceSerializer,
+    CuratorAlbumCreateSerializer,
     CuratorAlbumDetailSerializer,
     CuratorAlbumUpdateResultSerializer,
     CuratorAlbumUpdateSerializer,
@@ -30,6 +32,7 @@ from ajapaik.ajapaik_curator.services import (
     AlbumNotFound,
     CuratorAlbumChanges,
     InvalidParentAlbum,
+    create_curator_album,
     get_my_album,
     get_my_albums,
     get_my_imports,
@@ -42,7 +45,7 @@ from ajapaik.ajapaik_curator.uploads import upload_curator_photos
 
 
 class MyAlbumListView(V2APIMixin, ListAPIView):
-    """Curated and person albums owned by the current user, newest first."""
+    """Curated and person albums owned by the current user, newest first. Any registered user may create one."""
 
     serializer_class = MyAlbumListItemSerializer
     pagination_class = LimitOffsetPagination
@@ -51,6 +54,16 @@ class MyAlbumListView(V2APIMixin, ListAPIView):
         if getattr(self, "swagger_fake_view", False):
             return Album.objects.none()
         return get_my_albums(self.request.user.profile)
+
+    @extend_schema(request=CuratorAlbumCreateSerializer, responses={201: CuratorAlbumDetailSerializer})
+    def post(self, request: Request) -> Response:
+        serializer = CuratorAlbumCreateSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            album = create_curator_album(request.user.profile, serializer.to_album_type(), serializer.to_changes())
+        except InvalidParentAlbum as exc:
+            raise ValidationError({"parent_album_id": [_("Invalid parent album.")]}) from exc
+        return Response(CuratorAlbumDetailSerializer(album).data, status=status.HTTP_201_CREATED)
 
 
 class MyAlbumDetailView(V2APIMixin, APIView):

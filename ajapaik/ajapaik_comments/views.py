@@ -6,12 +6,12 @@ from django.shortcuts import get_object_or_404
 from django.template.loader import render_to_string
 from django.utils.translation import gettext as _
 from django.views import View
-from django_comments.models import CommentFlag
 from django_comments.signals import comment_was_flagged
 from django_comments.views.comments import post_comment
 
 from ajapaik.ajapaik.models import Photo
 from ajapaik.ajapaik_comments.forms import EditCommentForm
+from ajapaik.ajapaik_comments.services import remove_comment
 from ajapaik.ajapaik_comments.utils import get_comment_replies
 
 
@@ -102,29 +102,17 @@ class EditComment(View):
 class DeleteComment(View):
     comment_model = django_comments.get_model()
 
-    def _perform_delete(self, request, comment):
-        flag, created = CommentFlag.objects.get_or_create(
-            comment_id=comment.pk,
-            user=request.user,
-            flag=CommentFlag.MODERATOR_DELETION,
-        )
-        comment.is_removed = True
-        comment.save()
-        comment_was_flagged.send(
-            sender=comment.__class__,
-            comment=comment,
-            flag=flag,
-            created=created,
-            request=request,
-        )
-
     def post(self, request):
         comment_id = request.POST.get("comment_id")
         if comment_id:
             comment = get_object_or_404(self.comment_model, pk=comment_id)
             if comment.user == request.user:
-                replies = get_comment_replies(comment)
-                self._perform_delete(request, comment)
-                for reply in replies:
-                    self._perform_delete(request, reply)
+                for removed in remove_comment(request.user, comment):
+                    comment_was_flagged.send(
+                        sender=removed.comment.__class__,
+                        comment=removed.comment,
+                        flag=removed.flag,
+                        created=removed.flag_created,
+                        request=request,
+                    )
         return JsonResponse({"status": 200})

@@ -100,6 +100,9 @@ MODELTRANSLATION_FALLBACK_LANGUAGES = {
 TARTUNLP_LANGUAGES = ("et", "lv", "lt", "en", "ru", "de", "fi")
 TARTUNLP_API_URL = "https://api.tartunlp.ai/translation/v2"
 
+# Wikibase instance for object annotation labels; its API is at <base>/w/api.php and items at <base>/wiki/<id>.
+WIKIDATA_BASE_URL = "https://www.wikidata.org"
+
 SITE_ID = 2
 
 USE_I18N = True
@@ -289,6 +292,11 @@ SPECTACULAR_SETTINGS = {
     "PREPROCESSING_HOOKS": ["ajapaik.ajapaik.api_v2.schema.only_v2_endpoints"],
     "ENUM_NAME_OVERRIDES": {
         "DatingAccuracyEnum": "ajapaik.ajapaik.models.Dating.ACCURACY_CHOICES",
+        "CommentReactionEnum": "ajapaik.ajapaik_comments.services.COMMENT_REACTIONS",
+        "SubjectGenderEnum": "ajapaik.ajapaik.api_v2.annotations.serializers.GENDER_CHOICES",
+        "PersonGenderEnum": "ajapaik.ajapaik.api_v2.people.serializers.PERSON_GENDER_CHOICES",
+        "SceneEnum": "ajapaik.ajapaik.api_v2.photos.serializers.SCENE_CHOICES",
+        "ViewpointElevationEnum": "ajapaik.ajapaik.api_v2.photos.serializers.VIEWPOINT_ELEVATION_CHOICES",
     },
 }
 
