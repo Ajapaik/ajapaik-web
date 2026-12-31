@@ -12,3 +12,8 @@
   background-color: #000;
   opacity: 0.5;
 }
+
+/* Over another modal, a lighter backdrop, so that the two together are not much darker than one. */
+.stacked::backdrop {
+  opacity: 0.25;
+}

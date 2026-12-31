@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 
 import styles from "./Modal.module.css";
 
@@ -6,25 +6,35 @@ type ModalProps = {
   title: string;
   onClose: () => void;
   children: ReactNode;
-  size?: "sm" | "lg" | "xl";
+  /** "md" is Bootstrap's default modal width. */
+  size?: "sm" | "md" | "lg" | "xl";
 };
+
+// Modals can stack, e.g. the login modal over a photo; the page stays locked until the last one closes.
+let openModalCount = 0;
 
 /**
  * A Bootstrap-styled modal on the native `<dialog>`, which traps focus and closes on Escape.
- * The close button and a click outside the content close it too.
+ * The close button and a click outside the content close it too. A modal opened over another one
+ * stacks on top of it, with a lighter backdrop; closing it closes only that modal.
  */
 export function Modal({ title, onClose, children, size = "xl" }: ModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const [isStacked] = useState(() => openModalCount > 0);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     const previouslyFocused = document.activeElement;
     dialog?.showModal();
+    openModalCount += 1;
     document.body.classList.add("modal-open");
     return () => {
       dialog?.close();
-      document.body.classList.remove("modal-open");
+      openModalCount -= 1;
+      if (openModalCount === 0) {
+        document.body.classList.remove("modal-open");
+      }
       if (previouslyFocused instanceof HTMLElement) {
         previouslyFocused.focus();
       }
@@ -43,7 +53,7 @@ export function Modal({ title, onClose, children, size = "xl" }: ModalProps) {
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
     <dialog
       ref={dialogRef}
-      className={`modal d-block ${styles.dialog}`}
+      className={`modal d-block ${styles.dialog}${isStacked ? ` ${styles.stacked}` : ""}`}
       aria-labelledby={titleId}
       onClick={handleBackdropClick}
       onCancel={(event) => {
@@ -51,7 +61,9 @@ export function Modal({ title, onClose, children, size = "xl" }: ModalProps) {
         onClose();
       }}
     >
-      <div className={`modal-dialog modal-dialog-scrollable modal-${size}`}>
+      <div
+        className={`modal-dialog modal-dialog-scrollable${size === "md" ? "" : ` modal-${size}`}`}
+      >
         <div className="modal-content">
           <div className="modal-header">
             <h2 id={titleId} className="modal-title fs-5">
