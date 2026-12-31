@@ -86,6 +86,9 @@ When modifications are explicitly authorized:
 ## Backend and API development
 
 Use type hints for all new Python code to prepare for a future static type checker.
+Avoid complex tuple return types, especially when several values have the same type. Prefer a named type with
+descriptive fields so callers don't have to rely on position. For example, a `page_params()` helper should return
+a `PageParams` dataclass with fields such as `page_size`, `current_page`, and `max_page`, rather than a tuple of integers.
 
 For explicitly requested API development, prefer Django REST Framework.
 

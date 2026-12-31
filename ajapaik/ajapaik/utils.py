@@ -15,12 +15,11 @@ from ajapaik.ajapaik_curator.curator_drivers.finna import (
 def get_pagination_parameters(
     page, total, page_size=settings.FRONTPAGE_DEFAULT_ALBUM_PAGE_SIZE
 ):
-    start = (page - 1) * page_size
     max_page = ceil(float(total) / float(page_size))
-    # An empty result still has page 1.
+    # An empty result still has page 1; a page past the end shows the last page.
     page = max(min(page, max_page), 1)
 
-    start = max(start, 0)
+    start = (page - 1) * page_size
     start = min(start, total)
     if int(start + page_size) > total:
         end = total

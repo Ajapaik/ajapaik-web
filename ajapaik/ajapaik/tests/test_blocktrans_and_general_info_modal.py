@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 
+from django.contrib.auth.models import AnonymousUser
 from django.core.cache import cache
 from django.template.loader import render_to_string
 from django.test import override_settings
@@ -35,6 +36,7 @@ def test_general_info_modal_renders_estonian_stats_without_10min_notice_or_get_u
     try:
         rf = RequestFactory()
         request = rf.get("/general-info-modal-content/")
+        request.user = AnonymousUser()
 
         def _forbid_get_user():
             raise AssertionError("get_general_info_modal_content should not call request.get_user()")

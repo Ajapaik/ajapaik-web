@@ -20,7 +20,7 @@ from ajapaik.ajapaik.decorators import _is_registered_user
 from ajapaik.ajapaik.management.commands.delete_zero_data_users import (
     discover_user_and_profile_relations,
 )
-from ajapaik.ajapaik.models import Photo, PhotoFlipSuggestion, PhotoLike
+from ajapaik.ajapaik.models import Licence, Photo, PhotoFlipSuggestion, PhotoLike
 from ajapaik.ajapaik.user_middleware import (
     AuthBackend,
     UserMiddleware,
@@ -307,6 +307,8 @@ def test_mutation_views_reject_anonymous_and_legacy_session_users():
 @pytest.mark.django_db
 def test_photo_slug_bot_and_cookieless_do_not_write_view_count_or_session():
     reset_shared_anonymous_user_cache()
+    # The photo page offers the CC BY 4.0 licence for rephotos.
+    Licence.objects.get_or_create(id=17, defaults={"name": "CC BY 4.0"})
     photo = _create_test_photo(description="Test photo", view_count=0)
     rf = RequestFactory()
     fake_thumb = MagicMock(size=(800, 600))
