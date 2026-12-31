@@ -28,7 +28,7 @@ Set these in `react/.env.local` to change that:
 ## Scripts
 
 | Command        | What it does                                                     |
-|----------------|------------------------------------------------------------------|
+| -------------- | ---------------------------------------------------------------- |
 | `pnpm dev`     | Development server with hot reload                               |
 | `pnpm build`   | Type check and production build into `dist/`                     |
 | `pnpm test`    | Unit and component tests (`pnpm test:watch` to rerun on changes) |

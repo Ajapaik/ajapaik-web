@@ -41,39 +41,39 @@ function HeaderSearch() {
 export function Layout() {
   return (
     <LoginModalProvider>
-    <div className="d-flex flex-column min-vh-100 bg-body-secondary">
-      <header
-        className="navbar navbar-expand sticky-top bg-black bg-opacity-75 py-1"
-        data-bs-theme="dark"
-      >
-        <nav className="container-fluid flex-wrap gap-2" aria-label="Main">
-          <NavLink to="/" className="navbar-brand py-0">
-            <img src={logo} alt="Ajapaik" width={73} height={40} />
-          </NavLink>
-          <ul className="navbar-nav me-auto">
-            <li className="nav-item">
-              <NavLink to="/" end className={navLinkClass}>
-                <Icon src={photoAlbumIcon} size={20} />
-                Albums
-              </NavLink>
-            </li>
-            <li className="nav-item">
-              <NavLink to="/photos" className={navLinkClass}>
-                <Icon src={photoLibraryIcon} size={20} />
-                Photos
-              </NavLink>
-            </li>
-          </ul>
-          <div data-bs-theme="light">
-            <HeaderSearch />
-          </div>
-          <UserMenu />
-        </nav>
-      </header>
-      <main className="flex-grow-1 p-1">
-        <Outlet />
-      </main>
-    </div>
+      <div className="d-flex flex-column min-vh-100 bg-body-secondary">
+        <header
+          className="navbar navbar-expand sticky-top bg-black bg-opacity-75 py-1"
+          data-bs-theme="dark"
+        >
+          <nav className="container-fluid flex-wrap gap-2" aria-label="Main">
+            <NavLink to="/" className="navbar-brand py-0">
+              <img src={logo} alt="Ajapaik" width={73} height={40} />
+            </NavLink>
+            <ul className="navbar-nav me-auto">
+              <li className="nav-item">
+                <NavLink to="/" end className={navLinkClass}>
+                  <Icon src={photoAlbumIcon} size={20} />
+                  Albums
+                </NavLink>
+              </li>
+              <li className="nav-item">
+                <NavLink to="/photos" className={navLinkClass}>
+                  <Icon src={photoLibraryIcon} size={20} />
+                  Photos
+                </NavLink>
+              </li>
+            </ul>
+            <div data-bs-theme="light">
+              <HeaderSearch />
+            </div>
+            <UserMenu />
+          </nav>
+        </header>
+        <main className="flex-grow-1 p-1">
+          <Outlet />
+        </main>
+      </div>
     </LoginModalProvider>
   );
 }

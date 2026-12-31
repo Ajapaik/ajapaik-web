@@ -6,7 +6,29 @@ import type {
   Media,
   PhotoDetail,
   PhotoStats,
+  Session,
 } from "../core/api/generated/types.gen";
+
+export function session(displayName?: string): Session {
+  return {
+    is_authenticated: displayName !== undefined,
+    language: "en",
+    user:
+      displayName === undefined
+        ? null
+        : {
+            id: 1,
+            display_name: displayName,
+            profile_url: "/user/1/",
+            permissions: { is_staff: false, is_superuser: false, can_import_csv: false },
+            settings: {
+              preferred_language: "en",
+              newsletter_consent: false,
+              wikimedia_commons_rephoto_upload_consent: false,
+            },
+          },
+  };
+}
 
 function media(photoId: number): Media {
   return {

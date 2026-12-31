@@ -30,3 +30,35 @@ it("closes with the close button, Escape and a click outside the content", async
 
   expect(onClose).toHaveBeenCalledTimes(3);
 });
+
+it("stacks: closing the top modal keeps the one below open and the page locked", () => {
+  const { rerender } = render(
+    <Modal title="Photo" onClose={() => {}}>
+      <p>Photo</p>
+    </Modal>,
+  );
+  const onCloseLogin = vi.fn<() => void>();
+  const stack = (withLogin: boolean) => (
+    <>
+      <Modal title="Photo" onClose={() => {}}>
+        <p>Photo</p>
+      </Modal>
+      {withLogin && (
+        <Modal title="Log in" onClose={onCloseLogin}>
+          <p>Form</p>
+        </Modal>
+      )}
+    </>
+  );
+  rerender(stack(true));
+  const login = screen.getByRole("dialog", { name: "Log in" });
+
+  fireEvent(login, new Event("cancel", { cancelable: true }));
+  expect(onCloseLogin).toHaveBeenCalledOnce();
+  rerender(stack(false));
+
+  expect(screen.getByRole("dialog", { name: "Photo" })).toHaveAttribute("open");
+  expect(document.body).toHaveClass("modal-open");
+  rerender(<></>);
+  expect(document.body).not.toHaveClass("modal-open");
+});
