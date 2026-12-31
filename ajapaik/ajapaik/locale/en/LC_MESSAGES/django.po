@@ -3234,3 +3234,6 @@ msgstr "Give add, remove or both."
 #, python-format
 msgid "You cannot add photos to these albums: %(ids)s"
 msgstr "You cannot add photos to these albums: %(ids)s"
+
+msgid "You have already confirmed this transcription."
+msgstr "You have already confirmed this transcription."

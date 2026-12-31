@@ -2999,3 +2999,6 @@ msgstr "Anna add, remove või mõlemad."
 #, python-format
 msgid "You cannot add photos to these albums: %(ids)s"
 msgstr "Nendesse albumitesse ei saa sa fotosid lisada: %(ids)s"
+
+msgid "You have already confirmed this transcription."
+msgstr "Oled selle transkriptsiooni juba kinnitanud."

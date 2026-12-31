@@ -315,6 +315,8 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
         "/api/v2/object-annotations/{annotation_id}/",
         "/api/v2/object-annotations/{annotation_id}/feedback/",
         "/api/v2/people/",
+        "/api/v2/photos/{photo_id}/transcriptions/",
+        "/api/v2/transcriptions/{transcription_id}/confirmations/",
         "/api/v2/photos/{photo_id}/categories/",
         "/api/v2/photos/{photo_id}/transformations/",
     }

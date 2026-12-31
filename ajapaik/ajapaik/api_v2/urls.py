@@ -49,6 +49,7 @@ from ajapaik.ajapaik.api_v2.photos.views import (
     PhotoLikeView,
     PhotoRephotoListView,
 )
+from ajapaik.ajapaik.api_v2.transcriptions.views import PhotoTranscriptionListView, TranscriptionConfirmationView
 
 app_name = "api_v2"
 
@@ -178,6 +179,16 @@ urlpatterns = [
         name="object_annotation_feedback",
     ),
     path("people/", PersonListView.as_view(), name="people"),
+    path(
+        "photos/<int:photo_id>/transcriptions/",
+        PhotoTranscriptionListView.as_view(),
+        name="photo_transcriptions",
+    ),
+    path(
+        "transcriptions/<int:transcription_id>/confirmations/",
+        TranscriptionConfirmationView.as_view(),
+        name="transcription_confirmations",
+    ),
     path(
         "photos/<int:photo_id>/categories/",
         PhotoCategoriesView.as_view(),

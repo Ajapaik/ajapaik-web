@@ -75,6 +75,11 @@ from ajapaik.ajapaik.serializers import (
 from ajapaik.ajapaik.socialaccount.providers.wikimedia_commons.views import (
     WikimediaCommonsOAuth2Adapter,
 )
+from ajapaik.ajapaik.transcription_service import (
+    TranscriptionSubmissionStatus,
+    confirm_transcription,
+    submit_transcription,
+)
 from ajapaik.ajapaik.photo_suggestion_service import (
     get_photo_categories,
     get_photo_transformations,
@@ -1757,47 +1762,13 @@ class Transcriptions(AjapaikAPIView):
             profile = request.get_user().profile
             photo = get_object_or_404(Photo, id=request.POST["photo"])
             user = get_object_or_404(Profile, pk=profile.id)
-            count = Transcription.objects.filter(
-                photo=photo, text=request.POST["text"]
-            ).count()
-            text = request.POST["text"]
-
-            if count < 1:
-                previous_transcription_by_current_user = Transcription.objects.filter(
-                    photo=photo, user=user
-                ).first()
-                if previous_transcription_by_current_user:
-                    previous_transcription_by_current_user.text = text
-                    previous_transcription_by_current_user.save()
-                    photo.latest_transcription = (
-                        previous_transcription_by_current_user.modified
-                    )
-                    photo.light_save()
-                else:
-                    transcription = Transcription(user=user, text=text, photo=photo)
-                    transcription.save()
-                    photo.latest_transcription = transcription.created
-                    if not photo.first_transcription:
-                        photo.first_transcription = transcription.created
-                    photo.transcription_count += 1
-                    photo.light_save()
-
-            transcriptions_with_same_text = Transcription.objects.filter(
-                photo=photo, text=text
-            )
-            for transcription in transcriptions_with_same_text:
-                TranscriptionFeedback(user=user, transcription=transcription).save()
-
-            if count > 0:
-                if transcriptions_with_same_text.exists():
-                    return JsonResponse({"message": TRANSCRIPTION_ALREADY_EXISTS})
-                else:
-                    return JsonResponse({"message": TRANSCRIPTION_ALREADY_SUBMITTED})
-            else:
-                if previous_transcription_by_current_user:
-                    return JsonResponse({"message": TRANSCRIPTION_UPDATED})
-                else:
-                    return JsonResponse({"message": TRANSCRIPTION_ADDED})
+            submission = submit_transcription(user, photo, request.POST["text"])
+            messages = {
+                TranscriptionSubmissionStatus.ADDED: TRANSCRIPTION_ADDED,
+                TranscriptionSubmissionStatus.UPDATED: TRANSCRIPTION_UPDATED,
+                TranscriptionSubmissionStatus.CONFIRMED_EXISTING: TRANSCRIPTION_ALREADY_EXISTS,
+            }
+            return JsonResponse({"message": messages[submission.status]})
         except:  # noqa
             return JsonResponse({"error": _("Something went wrong")}, status=500)
 
@@ -1816,12 +1787,10 @@ class SubmitTranscriptionFeedback(AjapaikAPIView):
             ).exists():
                 return JsonResponse({"message": TRANSCRIPTION_FEEDBACK_ALREADY_GIVEN})
             else:
-                TranscriptionFeedback(
-                    user=get_object_or_404(Profile, pk=profile.id),
-                    transcription=get_object_or_404(
-                        Transcription, id=request.POST["id"]
-                    ),
-                ).save()
+                confirm_transcription(
+                    get_object_or_404(Profile, pk=profile.id),
+                    get_object_or_404(Transcription, id=request.POST["id"]),
+                )
                 return JsonResponse({"message": TRANSCRIPTION_FEEDBACK_ADDED})
         except:  # noqa
             return JsonResponse({"error": _("Something went wrong")}, status=500)
