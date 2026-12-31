@@ -1,8 +1,10 @@
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
+from rest_framework.authentication import SessionAuthentication
 
 from ajapaik.ajapaik.api import AjapaikAPIView
-from ajapaik.ajapaik.models import Album, AlbumPhoto, Profile
+from ajapaik.ajapaik.api_v2.permissions import IsRegisteredUser
+from ajapaik.ajapaik.models import Album, AlbumPhoto
 from ajapaik.ajapaik_face_recognition.domain.add_additional_subject_data import (
     AddAdditionalSubjectData,
 )
@@ -12,8 +14,11 @@ from ajapaik.ajapaik_object_recognition import object_annotation_utils
 
 class AddSubjectData(AjapaikAPIView):
     """
-    API endpoint for posting subject data.
+    API endpoint for posting subject data. Registered users only, with CSRF protection.
     """
+
+    authentication_classes = (SessionAuthentication,)
+    permission_classes = (IsRegisteredUser,)
 
     def post(self, request, format=None):
         annotation_id = request.POST.get("annotationId", None)
@@ -54,11 +59,8 @@ class AddSubjectData(AjapaikAPIView):
 
     @staticmethod
     def get_profile(request):
-        if request.user.is_anonymous:
-            profile = request.POST.get("profile", None)
-            return Profile.objects.filter(user_id=profile).first()
-        else:
-            return request.user.profile
+        # Never take the profile from request data: callers are limited to logged-in users.
+        return request.user.profile
 
     @staticmethod
     def add_subject_data(additional_subject_data: AddAdditionalSubjectData, request):

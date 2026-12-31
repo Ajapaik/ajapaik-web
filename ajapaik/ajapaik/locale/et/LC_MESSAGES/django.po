@@ -2953,10 +2953,29 @@ msgid "You have already confirmed this location."
 msgstr "Oled selle asukoha juba kinnitanud."
 
 msgid "You can only reply to a top-level comment of this photo."
-msgstr "Vastata saab ainult selle foto ?lemise taseme kommentaarile."
+msgstr "Vastata saab ainult selle foto ülemise taseme kommentaarile."
 
 msgid "You can only change your own comments."
 msgstr "Muuta saab ainult enda kommentaare."
 
 msgid "Give both latitude and longitude, or neither."
-msgstr "Anna nii laius- kui ka pikkuskraad v?i mitte kumbagi."
+msgstr "Anna nii laius- kui ka pikkuskraad või mitte kumbagi."
+
+
+msgid "Wikidata has no item with this id."
+msgstr "Wikidatas pole selle tunnusega objekti."
+
+msgid "Wikidata is not available. Please try again later."
+msgstr "Wikidata pole kättesaadav. Palun proovi hiljem uuesti."
+
+msgid "You can only change the label of your own object within 24 hours of adding it."
+msgstr "Objekti silti saab muuta ainult enda lisatud objektil 24 tunni jooksul pärast lisamist."
+
+msgid "An external service is not available. Please try again later."
+msgstr "Väline teenus pole kättesaadav. Palun proovi hiljem uuesti."
+
+msgid "x2 and y2 must be greater than x1 and y1."
+msgstr "x2 ja y2 peavad olema suuremad kui x1 ja y1."
+
+msgid "Give subject_id, subject_data or both."
+msgstr "Anna subject_id, subject_data või mõlemad."

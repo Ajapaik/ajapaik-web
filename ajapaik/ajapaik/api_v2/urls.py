@@ -3,6 +3,15 @@ from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import IsAdminUser
 
 from ajapaik.ajapaik.api_v2.albums.views import AlbumListView
+from ajapaik.ajapaik.api_v2.annotations.views import (
+    FaceAnnotationDetailView,
+    FaceAnnotationFeedbackView,
+    ObjectAnnotationDetailView,
+    ObjectAnnotationFeedbackView,
+    PhotoAnnotationsView,
+    PhotoFaceAnnotationListView,
+    PhotoObjectAnnotationListView,
+)
 from ajapaik.ajapaik.api_v2.auth.views import (
     LoginView,
     LogoutView,
@@ -30,6 +39,7 @@ from ajapaik.ajapaik.api_v2.curator.views import (
 from ajapaik.ajapaik.api_v2.datings.views import DatingConfirmationView, PhotoDatingListView
 from ajapaik.ajapaik.api_v2.geotags.views import PhotoGeotagConfirmationView, PhotoGeotagListView
 from ajapaik.ajapaik.api_v2.leaderboard.views import AlbumLeaderboardView, LeaderboardView
+from ajapaik.ajapaik.api_v2.people.views import PersonListView
 from ajapaik.ajapaik.api_v2.photos.views import (
     GalleryView,
     PhotoDetailView,
@@ -120,6 +130,42 @@ urlpatterns = [
         CommentReactionView.as_view(),
         name="comment_reaction",
     ),
+    path(
+        "photos/<int:photo_id>/annotations/",
+        PhotoAnnotationsView.as_view(),
+        name="photo_annotations",
+    ),
+    path(
+        "photos/<int:photo_id>/face-annotations/",
+        PhotoFaceAnnotationListView.as_view(),
+        name="photo_face_annotations",
+    ),
+    path(
+        "face-annotations/<int:annotation_id>/",
+        FaceAnnotationDetailView.as_view(),
+        name="face_annotation_detail",
+    ),
+    path(
+        "face-annotations/<int:annotation_id>/feedback/",
+        FaceAnnotationFeedbackView.as_view(),
+        name="face_annotation_feedback",
+    ),
+    path(
+        "photos/<int:photo_id>/object-annotations/",
+        PhotoObjectAnnotationListView.as_view(),
+        name="photo_object_annotations",
+    ),
+    path(
+        "object-annotations/<int:annotation_id>/",
+        ObjectAnnotationDetailView.as_view(),
+        name="object_annotation_detail",
+    ),
+    path(
+        "object-annotations/<int:annotation_id>/feedback/",
+        ObjectAnnotationFeedbackView.as_view(),
+        name="object_annotation_feedback",
+    ),
+    path("people/", PersonListView.as_view(), name="people"),
     # Must stay last: unknown /api/v2/ paths get a JSON 404 instead of the HTML page.
     re_path(r"^.*$", v2_not_found),
 ]

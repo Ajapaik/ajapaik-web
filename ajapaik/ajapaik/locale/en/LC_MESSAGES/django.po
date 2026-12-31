@@ -3195,3 +3195,22 @@ msgstr "You can only change your own comments."
 
 msgid "Give both latitude and longitude, or neither."
 msgstr "Give both latitude and longitude, or neither."
+
+
+msgid "Wikidata has no item with this id."
+msgstr "Wikidata has no item with this id."
+
+msgid "Wikidata is not available. Please try again later."
+msgstr "Wikidata is not available. Please try again later."
+
+msgid "You can only change the label of your own object within 24 hours of adding it."
+msgstr "You can only change the label of your own object within 24 hours of adding it."
+
+msgid "An external service is not available. Please try again later."
+msgstr "An external service is not available. Please try again later."
+
+msgid "x2 and y2 must be greater than x1 and y1."
+msgstr "x2 and y2 must be greater than x1 and y1."
+
+msgid "Give subject_id, subject_data or both."
+msgstr "Give subject_id, subject_data or both."
