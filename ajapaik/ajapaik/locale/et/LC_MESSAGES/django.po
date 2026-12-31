@@ -3002,3 +3002,18 @@ msgstr "Nendesse albumitesse ei saa sa fotosid lisada: %(ids)s"
 
 msgid "You have already confirmed this transcription."
 msgstr "Oled selle transkriptsiooni juba kinnitanud."
+
+msgid "Give an album or an area, not both."
+msgstr "Vali kas album või piirkond, mitte mõlemat."
+
+msgid "Geotag the photo before rating how much its location has changed."
+msgstr "Asukoha muutumise hindamiseks märgi enne foto asukoht kaardile."
+
+msgid "Choose a licence, unless you are the author."
+msgstr "Vali litsents, kui sa pole ise autor."
+
+msgid "Give at least two different photos."
+msgstr "Anna vähemalt kaks erinevat fotot."
+
+msgid "The video has no frame at this time."
+msgstr "Videol pole sellel ajal kaadrit."

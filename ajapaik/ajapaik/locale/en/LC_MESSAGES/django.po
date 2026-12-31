@@ -3237,3 +3237,18 @@ msgstr "You cannot add photos to these albums: %(ids)s"
 
 msgid "You have already confirmed this transcription."
 msgstr "You have already confirmed this transcription."
+
+msgid "Give an album or an area, not both."
+msgstr "Give an album or an area, not both."
+
+msgid "Geotag the photo before rating how much its location has changed."
+msgstr "Geotag the photo before rating how much its location has changed."
+
+msgid "Choose a licence, unless you are the author."
+msgstr "Choose a licence, unless you are the author."
+
+msgid "Give at least two different photos."
+msgstr "Give at least two different photos."
+
+msgid "The video has no frame at this time."
+msgstr "The video has no frame at this time."

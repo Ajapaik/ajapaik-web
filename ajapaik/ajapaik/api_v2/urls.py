@@ -55,6 +55,13 @@ from ajapaik.ajapaik.api_v2.photos.views import (
     PhotoLikeView,
     PhotoRephotoListView,
 )
+from ajapaik.ajapaik.api_v2.similar_photos.views import (
+    NextSimilarPhotoPairView,
+    PhotoSimilarityReviewView,
+    PhotoSimilarPhotoListView,
+)
+from ajapaik.ajapaik.api_v2.users.views import UserProfileView
+from ajapaik.ajapaik.api_v2.videos.views import VideoDetailView, VideoStillView
 from ajapaik.ajapaik.api_v2.transcriptions.views import PhotoTranscriptionListView, TranscriptionConfirmationView
 
 app_name = "api_v2"
@@ -201,6 +208,16 @@ urlpatterns = [
         name="object_annotation_feedback",
     ),
     path("people/", PersonListView.as_view(), name="people"),
+    path("users/<int:user_id>/", UserProfileView.as_view(), name="user_profile"),
+    path(
+        "photos/<int:photo_id>/similar-photos/",
+        PhotoSimilarPhotoListView.as_view(),
+        name="photo_similar_photos",
+    ),
+    path("similar-photo-pairs/next/", NextSimilarPhotoPairView.as_view(), name="similar_photo_pairs_next"),
+    path("photo-similarities/", PhotoSimilarityReviewView.as_view(), name="photo_similarities"),
+    path("videos/<int:video_id>/", VideoDetailView.as_view(), name="video_detail"),
+    path("videos/<int:video_id>/stills/", VideoStillView.as_view(), name="video_stills"),
     path(
         "photos/<int:photo_id>/transcriptions/",
         PhotoTranscriptionListView.as_view(),

@@ -15,6 +15,7 @@ from ajapaik.ajapaik.iiif_utils import build_iiif_service_path, photo_transform_
 from ajapaik.ajapaik.models import Album, Licence, Photo, Profile, Source
 from ajapaik.ajapaik.photo_service import LIKE_LEVEL, LOVE_LEVEL, PhotoDetail
 from ajapaik.ajapaik.types import GalleryPage, GalleryQuery
+from ajapaik.ajapaik_curator.services import get_selectable_albums
 from ajapaik.ajapaik_upload.rephoto.services import RephotoUpload
 
 LIKE_LEVELS = {"like": LIKE_LEVEL, "love": LOVE_LEVEL}
@@ -286,6 +287,47 @@ class RephotoSerializer(serializers.ModelSerializer):
         ]
 
 
+class NewPhotoSerializer(serializers.Serializer):
+    """A historic photo upload (multipart); needs ``profile`` in the context to check the albums.
+
+    A photo uploaded by its author is credited to the uploader under CC BY 4.0; ``author`` and
+    ``licence_id`` are then ignored.
+    """
+
+    image = serializers.ImageField()
+    description = serializers.CharField()
+    uploader_is_author = serializers.BooleanField(required=False, default=False)
+    author = serializers.CharField(
+        max_length=Photo._meta.get_field("author").max_length, required=False, allow_blank=True, default=""
+    )
+    licence_id = serializers.PrimaryKeyRelatedField(
+        queryset=Licence.objects.filter(is_public=True), required=False, allow_null=True, default=None
+    )
+    album_ids = serializers.ListField(
+        child=serializers.IntegerField(min_value=1),
+        min_length=1,
+        help_text="The user's own albums, public albums and open albums; not import albums.",
+    )
+
+    def validate_album_ids(self, album_ids: list[int]) -> list[Album]:
+        return get_selectable_albums_or_error(self.context["profile"], album_ids)
+
+    def validate(self, attrs: dict) -> dict:
+        if not attrs["uploader_is_author"] and attrs["licence_id"] is None:
+            raise serializers.ValidationError({"licence_id": [_("Choose a licence, unless you are the author.")]})
+        return attrs
+
+    def to_photo(self) -> Photo:
+        data = self.validated_data
+        return Photo(
+            image=data["image"],
+            description=data["description"],
+            uploader_is_author=data["uploader_is_author"],
+            author=data["author"] or None,
+            licence=data["licence_id"],
+        )
+
+
 class NewRephotoSerializer(serializers.Serializer):
     """A rephoto upload (multipart). Camera angles are as reported by the device."""
 
@@ -334,6 +376,18 @@ class NewRephotoSerializer(serializers.Serializer):
             date_text=data["date_text"],
             date_taken=data["captured_at"],
         )
+
+
+def get_selectable_albums_or_error(profile: Profile, album_ids: list[int]) -> list[Album]:
+    """The albums, in the given order without duplicates, if the profile may add photos to all of them."""
+    albums = get_selectable_albums(profile).in_bulk(album_ids)
+    unknown = set(album_ids) - set(albums)
+    if unknown:
+        raise serializers.ValidationError(
+            _("You cannot add photos to these albums: %(ids)s")
+            % {"ids": ", ".join(str(album_id) for album_id in sorted(unknown))}
+        )
+    return [albums[album_id] for album_id in dict.fromkeys(album_ids)]
 
 
 def validate_visible_album(serializer: serializers.Serializer, album: Album | None) -> Album | None:

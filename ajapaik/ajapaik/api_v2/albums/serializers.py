@@ -5,13 +5,13 @@ from rest_framework_dataclasses.serializers import DataclassSerializer
 
 from ajapaik.ajapaik.album_service import ALBUM_LIST_TYPES, ALBUM_MAX_PAGE_SIZE, AlbumDetail, AlbumPhotoAdditions
 from ajapaik.ajapaik.api_v2.photos.serializers import (
+    get_selectable_albums_or_error,
     AlbumLinkSerializer,
     GalleryPaginationSerializer,
     MediaSerializer,
     ProfileLinkSerializer,
 )
 from ajapaik.ajapaik.models import Album, Photo
-from ajapaik.ajapaik_curator.services import get_selectable_albums
 from ajapaik.ajapaik.types import AlbumListQuery
 
 ALBUM_TYPE_NAMES = {
@@ -152,14 +152,7 @@ class AlbumPhotoAdditionRequestSerializer(serializers.Serializer):
     )
 
     def validate_album_ids(self, album_ids: list[int]) -> list[Album]:
-        albums = get_selectable_albums(self.context["profile"]).in_bulk(album_ids)
-        unknown = set(album_ids) - set(albums)
-        if unknown:
-            raise serializers.ValidationError(
-                _("You cannot add photos to these albums: %(ids)s")
-                % {"ids": ", ".join(str(album_id) for album_id in sorted(unknown))}
-            )
-        return [albums[album_id] for album_id in dict.fromkeys(album_ids)]
+        return get_selectable_albums_or_error(self.context["profile"], album_ids)
 
     def validate_photo_ids(self, photo_ids: list[int]) -> list[int]:
         unknown = set(photo_ids) - set(Photo.objects.filter(pk__in=photo_ids).values_list("pk", flat=True))

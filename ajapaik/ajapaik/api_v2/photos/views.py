@@ -19,6 +19,7 @@ from ajapaik.ajapaik.api_v2.photos.serializers import (
     LIKE_LEVELS,
     GalleryPageSerializer,
     GalleryQuerySerializer,
+    NewPhotoSerializer,
     NewRephotoSerializer,
     PhotoDetailSerializer,
     PhotoLikeRequestSerializer,
@@ -30,6 +31,7 @@ from ajapaik.ajapaik.gallery_service import get_gallery_page
 from ajapaik.ajapaik.models import Photo
 from ajapaik.ajapaik.photo_selection_service import get_selected_photo_ids
 from ajapaik.ajapaik.photo_service import get_photo_detail, get_photo_rephotos, set_photo_like
+from ajapaik.ajapaik_upload.services import add_user_photo
 from ajapaik.ajapaik_upload.rephoto.services import (
     add_rephoto,
     client_upload_lock,
@@ -40,9 +42,13 @@ from ajapaik.ajapaik_upload.rephoto.services import (
 
 
 class GalleryView(V2APIMixin, APIView):
-    """The gallery: original photos, filtered and sorted with named query parameters."""
+    """The gallery: original photos, filtered and sorted with named query parameters.
 
-    permission_classes = [AllowAny]
+    Registered users may upload a historic photo.
+    """
+
+    permission_classes = [IsRegisteredUserOrReadOnly]
+    parser_classes = [MultiPartParser]
 
     @extend_schema(
         operation_id="photos_list",
@@ -58,6 +64,16 @@ class GalleryView(V2APIMixin, APIView):
             raise NotAuthenticated
         context = {"selected_photo_ids": get_selected_photo_ids(request.session) if profile else set()}
         return Response(GalleryPageSerializer(get_gallery_page(profile, query), context=context).data)
+
+    @extend_schema(request={"multipart/form-data": NewPhotoSerializer}, responses={201: PhotoDetailSerializer})
+    def post(self, request: Request) -> Response:
+        """Upload a historic photo into one or more albums."""
+        profile = request.user.profile
+        serializer = NewPhotoSerializer(data=request.data, context={"profile": profile})
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            photo = add_user_photo(profile, serializer.to_photo(), serializer.validated_data["album_ids"])
+        return Response(PhotoDetailSerializer(get_photo_detail(photo.id, profile)).data, status=status.HTTP_201_CREATED)
 
 
 class PhotoDetailView(V2APIMixin, APIView):

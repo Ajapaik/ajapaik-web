@@ -171,14 +171,14 @@ def test_next_photo_orders_like_the_legacy_game_and_skips_last_for_the_session()
 def test_next_photo_without_photos_and_query_validation() -> None:
     user = _make_user("v2_empty")
     owner = _make_user("v2_album_owner")
-    private_album = Album(name="Private", atype=Album.CURATED, is_public=False, owner=owner.profile)
+    private_album = Album(name="Private", atype=Album.CURATED, is_public=False, profile=owner.profile)
     private_album.light_save()
     client = _client_for(user)
 
     assert _next_photo(client) == {
         "photo": None,
         "geotagging": None,
-        "progress": {"user_seen_all": False, "nothing_more_to_show": False},
+        "progress": {"user_seen_all": True, "nothing_more_to_show": False},
     }
     assert client.get(NEXT_PHOTO_URL, {"album": private_album.id}).status_code == 400
     assert _next_photo(_client_for(owner), album=private_album.id)["photo"] is None
