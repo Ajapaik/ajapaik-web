@@ -2985,3 +2985,13 @@ msgstr "Anna scene, viewpoint_elevation või mõlemad."
 
 msgid "Give flip, invert, rotation or any of them together."
 msgstr "Anna flip, invert, rotation või mõni nende kombinatsioon."
+
+msgid "The south-west corner must be south and west of the north-east corner."
+msgstr "Edela nurk peab olema kirde nurgast lõuna ja lääne pool."
+
+#, python-format
+msgid "Unknown photo ids: %(ids)s"
+msgstr "Tundmatud foto ID-d: %(ids)s"
+
+msgid "Give add, remove or both."
+msgstr "Anna add, remove või mõlemad."

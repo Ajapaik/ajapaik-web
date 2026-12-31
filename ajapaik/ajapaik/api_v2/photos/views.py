@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 from django.db import transaction
 from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema
@@ -26,6 +28,7 @@ from ajapaik.ajapaik.api_v2.photos.serializers import (
 from ajapaik.ajapaik.decorators import _is_registered_user
 from ajapaik.ajapaik.gallery_service import get_gallery_page
 from ajapaik.ajapaik.models import Photo
+from ajapaik.ajapaik.photo_selection_service import get_selected_photo_ids
 from ajapaik.ajapaik.photo_service import get_photo_detail, get_photo_rephotos, set_photo_like
 from ajapaik.ajapaik_upload.rephoto.services import (
     add_rephoto,
@@ -53,7 +56,8 @@ class GalleryView(V2APIMixin, APIView):
         profile = request.user.profile if _is_registered_user(request.user) else None
         if query.liked_only and profile is None:
             raise NotAuthenticated
-        return Response(GalleryPageSerializer(get_gallery_page(profile, query)).data)
+        context = {"selected_photo_ids": get_selected_photo_ids(request.session) if profile else set()}
+        return Response(GalleryPageSerializer(get_gallery_page(profile, query), context=context).data)
 
 
 class PhotoDetailView(V2APIMixin, APIView):
@@ -67,6 +71,9 @@ class PhotoDetailView(V2APIMixin, APIView):
         detail = get_photo_detail(photo_id, profile)
         if detail is None:
             raise NotFound
+        if detail.viewer is not None:
+            selected = photo_id in get_selected_photo_ids(request.session)
+            detail = replace(detail, viewer=replace(detail.viewer, selected=selected))
         return Response(PhotoDetailSerializer(detail).data)
 
 

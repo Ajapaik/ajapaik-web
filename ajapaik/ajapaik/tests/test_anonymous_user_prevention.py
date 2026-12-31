@@ -82,6 +82,14 @@ def test_is_bot_request_case_insensitive_and_modern_crawlers():
     assert is_bot_request(rf.get("/")) is False
 
 
+def test_should_record_photo_view_returns_a_plain_bool_without_csrf_cookie():
+    # A browser without a CSRF cookie made the misplaced @ensure_csrf_cookie call set_cookie on the bool.
+    request = _attach_middleware(RequestFactory().get("/photo/1/"))
+
+    assert ajapaik_views._should_record_photo_view(request) is False
+    assert "CSRF_COOKIE_NEEDS_UPDATE" not in request.META
+
+
 def test_is_registered_user_rules():
     assert _is_registered_user(None) is False
     assert _is_registered_user(AnonymousUser()) is False

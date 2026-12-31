@@ -149,7 +149,7 @@ def test_v2_photo_detail_reports_the_viewers_likes_and_geotags() -> None:
     with CaptureQueriesContext(connection) as queries:
         data = client.get(_photo_url(photo)).json()
 
-    assert data["viewer"] == {"liked": False, "loved": True, "has_geotagged": True}
+    assert data["viewer"] == {"liked": False, "loved": True, "has_geotagged": True, "selected": False}
     assert data["work"]["title"] is None
     assert data["work"]["display_text"] == "Liked"
     assert data["item"]["source"] is None
@@ -271,7 +271,7 @@ def test_v2_gallery_liked_only_needs_login_and_marks_liked_photos() -> None:
     assert APIClient().get(GALLERY_URL, {"liked_only": "true"}).status_code == 401
     assert _ids(client.get(GALLERY_URL, {"liked_only": "true"})) == [liked.id]
     viewer_states = {photo["id"]: photo["viewer"] for photo in client.get(GALLERY_URL).json()["results"]}
-    assert viewer_states == {other.id: {"liked": False}, liked.id: {"liked": True}}
+    assert viewer_states == {other.id: {"liked": False, "selected": False}, liked.id: {"liked": True, "selected": False}}
 
 
 @pytest.mark.django_db
@@ -284,6 +284,79 @@ def test_gallery_page_size_without_page_still_returns_first_photos_for_the_map()
     results = get_filtered_data_for_gallery(None, map_form_data, page_size=1)
 
     assert [photo.id for photo in results.photos] == [newest.id]
+
+
+MAP_URL = "/api/v2/map/photos/"
+TARTU = {"sw_lat": 58.3, "sw_lon": 26.6, "ne_lat": 58.4, "ne_lon": 26.8}
+
+
+@pytest.mark.django_db
+def test_v2_map_lists_original_photos_inside_the_area_up_to_the_limit() -> None:
+    older = _make_photo(description="Town hall", lat=58.38, lon=26.72, azimuth=90)
+    newer = _make_photo(description="Bridge", lat=58.381, lon=26.73)
+    _make_photo(description="Tallinn", lat=59.437, lon=24.745)
+    _make_photo(description="Not geotagged")
+    _make_photo(rephoto_of=older, lat=58.38, lon=26.72)
+
+    response = APIClient().get(MAP_URL, TARTU)
+    limited = APIClient().get(MAP_URL, {**TARTU, "limit": 1, "reverse": "true"})
+
+    assert response.status_code == 200
+    assert _ids(response) == [newer.id, older.id]
+    assert response.json()["pagination"] == {"limit": 1000, "total": 2}
+    marker = response.json()["results"][1]
+    location = marker["work"]["location"]
+    assert (location["lat"], location["lon"], location["azimuth"]) == (58.38, 26.72, 90.0)
+    assert marker["media"]["iiif_service_url"] == f"/iiif/3/{older.id}"
+    assert _ids(limited) == [older.id]
+    assert limited.json()["pagination"] == {"limit": 1, "total": 2}
+
+
+@pytest.mark.django_db
+def test_v2_map_matches_the_legacy_map_data() -> None:
+    album = _make_album("Tartu", Album.CURATED)
+    in_album = _make_photo(description="Hall", lat=58.38, lon=26.72, scene=Photo.INTERIOR)
+    outside_album = _make_photo(description="Street", lat=58.39, lon=26.71, scene=Photo.INTERIOR)
+    _make_photo(description="Yard", lat=58.37, lon=26.70, scene=Photo.EXTERIOR)
+    AlbumPhoto.objects.create(album=album, photo=in_album)
+    client = _client_for(_make_user("v2_map_viewer"))
+
+    legacy = client.post("/map-data/", {**TARTU, "interiors": "true"}).json()["photos"]
+    legacy_in_album = client.post(
+        "/map-data/", {**TARTU, "album": album.id, "limit_by_album": "true", "count_limit": 1}
+    ).json()["photos"]
+
+    assert [photo["id"] for photo in legacy] == [outside_album.id, in_album.id]
+    assert _ids(client.get(MAP_URL, {**TARTU, "scene": "interior"})) == [outside_album.id, in_album.id]
+    assert [photo["id"] for photo in legacy_in_album] == [in_album.id]
+    assert _ids(client.get(MAP_URL, {**TARTU, "album": album.id, "limit": 1})) == [in_album.id]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"sw_lat": 58.3, "sw_lon": 26.6},
+        {**TARTU, "sw_lat": 58.5},
+        {**TARTU, "sw_lon": 27},
+        {**TARTU, "limit": 10001},
+        {**TARTU, "sort": "order1"},
+    ],
+)
+def test_v2_map_rejects_invalid_areas_and_parameters(params: dict[str, Any]) -> None:
+    assert APIClient().get(MAP_URL, params).status_code == 400
+
+
+@pytest.mark.django_db
+def test_v2_map_liked_only_needs_login_and_marks_liked_photos() -> None:
+    viewer = _make_user("v2_map_liker")
+    liked = _make_photo(description="Liked", lat=58.38, lon=26.72)
+    _make_photo(description="Other", lat=58.38, lon=26.72)
+    PhotoLike.objects.create(photo=liked, profile=viewer.profile, level=1)
+
+    assert APIClient().get(MAP_URL, {**TARTU, "liked_only": "true"}).status_code == 401
+    response = _client_for(viewer).get(MAP_URL, {**TARTU, "liked_only": "true"})
+    assert [(photo["id"], photo["viewer"]) for photo in response.json()["results"]] == [(liked.id, {"liked": True, "selected": False})]
 
 
 def _legacy_like(user: User, photo: Photo) -> dict[str, Any]:

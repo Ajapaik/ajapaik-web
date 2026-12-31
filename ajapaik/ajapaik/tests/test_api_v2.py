@@ -276,6 +276,8 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
     assert set(paths) == {
         "/api/v2/me/",
         "/api/v2/me/settings/",
+        "/api/v2/me/photo-selection/",
+        "/api/v2/me/photo-selection/photos/",
         "/api/v2/auth/login/",
         "/api/v2/auth/logout/",
         "/api/v2/auth/registrations/",
@@ -289,6 +291,7 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
         "/api/v2/curator/uploads/",
         "/api/v2/csv-imports/",
         "/api/v2/photos/",
+        "/api/v2/map/photos/",
         "/api/v2/photos/{photo_id}/",
         "/api/v2/photos/{photo_id}/like/",
         "/api/v2/photos/{photo_id}/rephotos/",

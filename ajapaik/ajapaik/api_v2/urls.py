@@ -40,6 +40,8 @@ from ajapaik.ajapaik.api_v2.datings.views import DatingConfirmationView, PhotoDa
 from ajapaik.ajapaik.api_v2.geotags.views import PhotoGeotagConfirmationView, PhotoGeotagListView
 from ajapaik.ajapaik.api_v2.leaderboard.views import AlbumLeaderboardView, LeaderboardView
 from ajapaik.ajapaik.api_v2.people.views import PersonListView
+from ajapaik.ajapaik.api_v2.photo_map.views import MapPhotoListView
+from ajapaik.ajapaik.api_v2.photo_selection.views import PhotoSelectionPhotoListView, PhotoSelectionView
 from ajapaik.ajapaik.api_v2.photo_suggestions.views import PhotoCategoriesView, PhotoTransformationsView
 from ajapaik.ajapaik.api_v2.photos.views import (
     GalleryView,
@@ -61,6 +63,12 @@ urlpatterns = [
     ),
     path("me/", MeView.as_view(), name="me"),
     path("me/settings/", MySettingsView.as_view(), name="my_settings"),
+    path("me/photo-selection/", PhotoSelectionView.as_view(), name="my_photo_selection"),
+    path(
+        "me/photo-selection/photos/",
+        PhotoSelectionPhotoListView.as_view(),
+        name="my_photo_selection_photos",
+    ),
     path("auth/login/", LoginView.as_view(), name="auth_login"),
     path("auth/logout/", LogoutView.as_view(), name="auth_logout"),
     path("auth/registrations/", RegistrationView.as_view(), name="auth_registrations"),
@@ -86,6 +94,7 @@ urlpatterns = [
     path("curator/uploads/", CuratorUploadView.as_view(), name="curator_uploads"),
     path("csv-imports/", CsvImportView.as_view(), name="csv_import"),
     path("photos/", GalleryView.as_view(), name="gallery"),
+    path("map/photos/", MapPhotoListView.as_view(), name="map_photos"),
     path("albums/", AlbumListView.as_view(), name="albums"),
     path(
         "albums/<int:album_id>/leaderboard/",

@@ -526,7 +526,7 @@ def _legacy_gallery_form_data(query: GalleryQuery) -> dict:
     }
 
 
-def _liked_photo_ids(profile: Profile | None, photos: list[Photo]) -> set[int] | None:
+def get_liked_photo_ids(profile: Profile | None, photos: list[Photo]) -> set[int] | None:
     if profile is None:
         return None
     return set(
@@ -549,7 +549,7 @@ def get_gallery_page(profile: Profile | None, query: GalleryQuery) -> GalleryPag
     photos = list(results.photos or [])
     return GalleryPage(
         photos=photos,
-        liked_photo_ids=_liked_photo_ids(profile, photos),
+        liked_photo_ids=get_liked_photo_ids(profile, photos),
         page=max(results.page or 1, 1),
         page_size=query.page_size or settings.FRONTPAGE_DEFAULT_PAGE_SIZE,
         max_page=results.max_page or 0,
@@ -585,7 +585,7 @@ def get_map_photos(profile: Profile | None, query: MapPhotoQuery) -> MapPhotos:
     photos = list(results.photos or [])
     return MapPhotos(
         photos=photos,
-        liked_photo_ids=_liked_photo_ids(profile, photos),
+        liked_photo_ids=get_liked_photo_ids(profile, photos),
         limit=query.limit,
         total=results.total or 0,
     )

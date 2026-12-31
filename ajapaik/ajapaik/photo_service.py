@@ -20,6 +20,8 @@ class PhotoViewerState:
     liked: bool
     loved: bool
     has_geotagged: bool
+    # In the session's photo selection; set by the view, as the selection is kept in the session.
+    selected: bool = False
 
 
 @dataclass(frozen=True)

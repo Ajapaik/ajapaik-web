@@ -218,6 +218,7 @@ class PhotoViewerSerializer(serializers.Serializer):
     liked = serializers.BooleanField(read_only=True)
     loved = serializers.BooleanField(read_only=True)
     has_geotagged = serializers.BooleanField(read_only=True)
+    selected = serializers.BooleanField(read_only=True, help_text="In the current user's photo selection.")
 
 
 class PhotoLikeRequestSerializer(serializers.Serializer):
@@ -381,10 +382,14 @@ class GalleryPhotoWorkSerializer(serializers.Serializer):
 
 class GalleryPhotoViewerSerializer(serializers.Serializer):
     liked = serializers.BooleanField(read_only=True)
+    selected = serializers.BooleanField(read_only=True, help_text="In the current user's photo selection.")
 
 
 class GalleryPhotoSerializer(serializers.ModelSerializer):
-    """A photo card in the gallery. ``viewer`` is null for anonymous visitors."""
+    """A photo card in the gallery. ``viewer`` is null for anonymous visitors.
+
+    The context holds ``liked_photo_ids`` (None for anonymous visitors) and optionally ``selected_photo_ids``.
+    """
 
     canonical_url = serializers.CharField(source="absolute_url", read_only=True)
     work = GalleryPhotoWorkSerializer(source="*", read_only=True)
@@ -401,7 +406,7 @@ class GalleryPhotoSerializer(serializers.ModelSerializer):
         liked_photo_ids = self.context.get("liked_photo_ids")
         if liked_photo_ids is None:
             return None
-        return {"liked": photo.id in liked_photo_ids}
+        return {"liked": photo.id in liked_photo_ids, "selected": photo.id in self.context.get("selected_photo_ids", ())}
 
 
 class GalleryPaginationSerializer(serializers.Serializer):
@@ -433,5 +438,10 @@ class GalleryPageSerializer(serializers.Serializer):
     @extend_schema_field(GalleryPhotoSerializer(many=True))
     def get_results(self, page: GalleryPage) -> list[dict[str, object]]:
         return GalleryPhotoSerializer(
-            page.photos, many=True, context={"liked_photo_ids": page.liked_photo_ids}
+            page.photos,
+            many=True,
+            context={
+                "liked_photo_ids": page.liked_photo_ids,
+                "selected_photo_ids": self.context.get("selected_photo_ids", ()),
+            },
         ).data

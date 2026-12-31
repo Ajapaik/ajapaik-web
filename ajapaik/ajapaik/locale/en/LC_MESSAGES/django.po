@@ -3220,3 +3220,13 @@ msgstr "Give scene, viewpoint_elevation or both."
 
 msgid "Give flip, invert, rotation or any of them together."
 msgstr "Give flip, invert, rotation or any of them together."
+
+msgid "The south-west corner must be south and west of the north-east corner."
+msgstr "The south-west corner must be south and west of the north-east corner."
+
+#, python-format
+msgid "Unknown photo ids: %(ids)s"
+msgstr "Unknown photo ids: %(ids)s"
+
+msgid "Give add, remove or both."
+msgstr "Give add, remove or both."

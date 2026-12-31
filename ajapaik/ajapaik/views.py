@@ -54,6 +54,7 @@ from ajapaik.ajapaik.models import (
     PhotoLike,
     Points,
 )
+from ajapaik.ajapaik.photo_selection_service import get_selected_photo_ids, save_selected_photo_ids
 from ajapaik.ajapaik.serializers import (
     AlbumPreviewSerializer,
     DatingSerializer,
@@ -572,14 +573,7 @@ def frontpage_async_albums(request):
 
 @ensure_csrf_cookie
 def photo_selection(request):
-    # Retrieve and normalize the current selection to a set of integers
-    photo_ids_set = set()
-    if selection := request.session.get("photo_selection"):
-        for pid in selection:
-            try:
-                photo_ids_set.add(int(pid))
-            except (ValueError, TypeError):
-                continue
+    photo_ids_set = get_selected_photo_ids(request.session)
 
     if request.method == "POST":
         if "selection" in request.POST:
@@ -621,11 +615,7 @@ def photo_selection(request):
         if "clear" in request.POST:
             photo_ids_set = set()
 
-        # Update session with sorted list of ints
-        new_selection = sorted(list(photo_ids_set))
-        request.session["photo_selection"] = new_selection
-        request.session["photo_selection_ts"] = int(time() * 1000)
-        request.session.modified = True
+        save_selected_photo_ids(request.session, photo_ids_set)
 
     # Final normalization before return (redundant but safe)
     current_selection = sorted(list(photo_ids_set))
@@ -745,7 +735,6 @@ def _get_photo_display_thumb_size(photo_obj):
     return get_thumbnail(photo_obj.image, "1024x1024").size
 
 
-@ensure_csrf_cookie
 def _should_record_photo_view(request) -> bool:
     """Return True when a photo view should update view_count/session state.
 
@@ -758,6 +747,7 @@ def _should_record_photo_view(request) -> bool:
     )
 
 
+@ensure_csrf_cookie
 def photo_slug(request, photo_id=None, pseudo_slug=None):
     # Because of some bad design decisions, we have a URL /photo, let's just give a last photo
     if photo_id is None:
