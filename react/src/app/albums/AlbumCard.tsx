@@ -6,6 +6,7 @@ import { Icon } from "../../core/components/Icon";
 import { IconCount } from "../../core/components/IconCount";
 import { IiifImage } from "../../core/components/IiifImage";
 import { useCanHover } from "../../core/hooks/useCanHover";
+import { AlbumDetailsModal } from "./AlbumDetailsModal";
 import {
   accountBalanceIcon,
   addLocationIcon,
@@ -13,6 +14,7 @@ import {
   imageIcon,
   locationOnIcon,
   mapIcon,
+  moreHorizIcon,
   movieIcon,
   personPinIcon,
   photoAlbumIcon,
@@ -38,14 +40,15 @@ function albumTypeIcon(album: AlbumCardData): { src: string; label: string } {
 
 /**
  * An album tile for a `JustifiedGallery`: the cover with the album's name and counts over it.
- * Links to geotag the album and show it on the map appear below the counts on hover, growing the
- * caption upwards; on touch screens they are always shown.
+ * Links to geotag the album, show it on the map and open its details appear below the counts on
+ * hover, growing the caption upwards; on touch screens they are always shown.
  */
 export function AlbumCard({ album }: { album: AlbumCardData }) {
   const { stats } = album;
   const typeIcon = albumTypeIcon(album);
   const canHover = useCanHover();
   const [isActive, setIsActive] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const showActions = !canHover || isActive;
   const albumUrl = `/photos?album=${album.id}`;
 
@@ -121,10 +124,20 @@ export function AlbumCard({ album }: { album: AlbumCardData }) {
                 <Icon src={mapIcon} label="Show on map" size={28} />
               </Link>
             )}
-            {/* The album details button goes here, as the rightmost action. */}
+            <button
+              type="button"
+              className="btn btn-link link-light p-0"
+              title="Album details"
+              onClick={() => setShowDetails(true)}
+            >
+              <Icon src={moreHorizIcon} label="Album details" size={28} />
+            </button>
           </div>
         )}
       </div>
+      {showDetails && (
+        <AlbumDetailsModal albumId={album.id} onClose={() => setShowDetails(false)} />
+      )}
     </div>
   );
 }

@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Link, Outlet, useSearchParams } from "react-router";
 
 import { JustifiedGallery } from "../../core/components/JustifiedGallery";
 import { Pagination } from "../../core/components/Pagination";
 import { QueryStatus } from "../../core/components/QueryStatus";
 import { readPositiveInt, withParams } from "../../core/searchParams";
+import { AlbumDetailsModal } from "../albums/AlbumDetailsModal";
 import { PhotoCard } from "./PhotoCard";
 import { usePhotoPage } from "./queries";
 
@@ -14,6 +16,7 @@ export function GalleryPage() {
   const page = readPositiveInt(searchParams, "page", 1);
   const { data, isPending, error, refetch } = usePhotoPage({ q, album, page });
   const albumName = data?.album?.name;
+  const [showDetails, setShowDetails] = useState(false);
 
   return (
     <>
@@ -32,6 +35,12 @@ export function GalleryPage() {
           </Link>
           <Link to={`/map?album=${album}`}>Show on map</Link>
           <Link to={`/geotag?album=${album}`}>Geotag</Link>
+          <button type="button" className="btn btn-link p-0" onClick={() => setShowDetails(true)}>
+            Album details
+          </button>
+          {showDetails && (
+            <AlbumDetailsModal albumId={album} onClose={() => setShowDetails(false)} />
+          )}
         </div>
       )}
       <QueryStatus isPending={isPending} error={error} onRetry={() => void refetch()}>

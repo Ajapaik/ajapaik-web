@@ -22,6 +22,8 @@ export default defineConfig(({ mode }) => {
   const toBackend: ProxyOptions = { target: backend };
   const proxy: Record<string, ProxyOptions> = {
     "/api": toBackend,
+    // Django admin, linked from album details for superusers.
+    "/admin": toBackend,
     "/media": toBackend,
     "/photo-thumb": toBackend,
     "/iiif": iiifServer

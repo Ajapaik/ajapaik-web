@@ -42,8 +42,8 @@ function AlbumSummary({ album }: { album: AlbumDetail }) {
         <p className="mb-1">
           {stats.rephotographers} {plural(stats.rephotographers, "user has", "users have")} made{" "}
           {stats.rephotos} {plural(stats.rephotos, "rephotograph", "rephotographs")} for{" "}
-          {stats.rephotographed_photos}{" "}
-          {plural(stats.rephotographed_photos, "picture", "pictures")} in the album.
+          {stats.rephotographed_photos} {plural(stats.rephotographed_photos, "picture", "pictures")}{" "}
+          in the album.
         </p>
       )}
       {viewer && viewer.rephotos > 0 && (
