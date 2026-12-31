@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["src/main.tsx", "scripts/*.mjs", "openapi-ts.config.ts"],
+  "entry": ["src/main.tsx", "scripts/*.mjs"],
   "project": ["src/**/*.{ts,tsx}", "scripts/**/*.mjs"],
   "ignore": ["src/core/api/generated/**"]
 }

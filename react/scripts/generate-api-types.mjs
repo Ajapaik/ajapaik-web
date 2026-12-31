@@ -14,4 +14,7 @@ const schema = execFileSync(
   { encoding: "utf-8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "inherit"] },
 );
 writeFileSync(schemaPath, schema);
-execFileSync("pnpm", ["exec", "openapi-ts"], { stdio: "inherit", shell: process.platform === "win32" });
+execFileSync("pnpm", ["exec", "openapi-ts"], {
+  stdio: "inherit",
+  shell: process.platform === "win32",
+});

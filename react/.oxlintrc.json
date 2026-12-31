@@ -6,5 +6,12 @@
     "suspicious": "warn",
     "perf": "warn"
   },
+  "rules": {
+    "react/react-in-jsx-scope": "off",
+    "import/no-unassigned-import": [
+      "warn",
+      { "allow": ["**/*.css", "@testing-library/jest-dom/vitest"] }
+    ]
+  },
   "ignorePatterns": ["src/core/api/generated/**", "dist/**"]
 }

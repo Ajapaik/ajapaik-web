@@ -1,5 +1,6 @@
-import { useEffect, useEffectEvent, useId, useRef, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from "react";
+
+import styles from "./Modal.module.css";
 
 type ModalProps = {
   title: string;
@@ -8,23 +9,21 @@ type ModalProps = {
   size?: "sm" | "lg" | "xl";
 };
 
-/** A Bootstrap modal rendered by React; Escape, the close button and the backdrop close it. */
+/**
+ * A Bootstrap-styled modal on the native `<dialog>`, which traps focus and closes on Escape.
+ * The close button and a click outside the content close it too.
+ */
 export function Modal({ title, onClose, children, size = "xl" }: ModalProps) {
   const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const onEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      onClose();
-    }
-  });
+  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    const dialog = dialogRef.current;
     const previouslyFocused = document.activeElement;
-    dialogRef.current?.focus();
+    dialog?.showModal();
     document.body.classList.add("modal-open");
-    document.addEventListener("keydown", onEscape);
     return () => {
-      document.removeEventListener("keydown", onEscape);
+      dialog?.close();
       document.body.classList.remove("modal-open");
       if (previouslyFocused instanceof HTMLElement) {
         previouslyFocused.focus();
@@ -32,35 +31,37 @@ export function Modal({ title, onClose, children, size = "xl" }: ModalProps) {
     };
   }, []);
 
-  return createPortal(
-    <>
-      <div
-        ref={dialogRef}
-        className="modal d-block"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        tabIndex={-1}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) {
-            onClose();
-          }
-        }}
-      >
-        <div className={`modal-dialog modal-dialog-scrollable modal-${size}`}>
-          <div className="modal-content">
-            <div className="modal-header">
-              <h2 id={titleId} className="modal-title fs-5">
-                {title}
-              </h2>
-              <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
-            </div>
-            <div className="modal-body">{children}</div>
+  // The dialog fills the screen, so a click on the dialog itself is outside the content.
+  function handleBackdropClick(event: MouseEvent<HTMLDialogElement>) {
+    if (event.target === event.currentTarget) {
+      onClose();
+    }
+  }
+
+  return (
+    // Escape is handled natively through the cancel event, so no key handler is needed.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
+    <dialog
+      ref={dialogRef}
+      className={`modal d-block ${styles.dialog}`}
+      aria-labelledby={titleId}
+      onClick={handleBackdropClick}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div className={`modal-dialog modal-dialog-scrollable modal-${size}`}>
+        <div className="modal-content">
+          <div className="modal-header">
+            <h2 id={titleId} className="modal-title fs-5">
+              {title}
+            </h2>
+            <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
           </div>
+          <div className="modal-body">{children}</div>
         </div>
       </div>
-      <div className="modal-backdrop show" />
-    </>,
-    document.body,
+    </dialog>
   );
 }

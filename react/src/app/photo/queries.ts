@@ -6,7 +6,6 @@ import { responseData } from "../../core/api/request";
 export function usePhotoDetail(photoId: number) {
   return useQuery({
     queryKey: ["photo", photoId],
-    queryFn: ({ signal }) =>
-      responseData(photosRetrieve({ path: { photo_id: photoId }, signal })),
+    queryFn: ({ signal }) => responseData(photosRetrieve({ path: { photo_id: photoId }, signal })),
   });
 }

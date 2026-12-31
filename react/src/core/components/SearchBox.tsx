@@ -34,20 +34,22 @@ export function SearchBox({
   }
 
   return (
-    <form role="search" className={className} onSubmit={handleSubmit}>
-      <InputFieldGroup
-        type="search"
-        label={label}
-        hideLabel
-        placeholder={placeholder}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        addon={
-          <button type="submit" className="btn btn-primary">
-            <Icon src={searchIcon} label={label} size={20} />
-          </button>
-        }
-      />
-    </form>
+    <search className={className}>
+      <form onSubmit={handleSubmit}>
+        <InputFieldGroup
+          type="search"
+          label={label}
+          hideLabel
+          placeholder={placeholder}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          addon={
+            <button type="submit" className="btn btn-primary">
+              <Icon src={searchIcon} label={label} size={20} />
+            </button>
+          }
+        />
+      </form>
+    </search>
   );
 }
