@@ -46,7 +46,8 @@ def albums() -> dict[str, Album]:
         ),
         "collection": _make_album("ERM", Album.COLLECTION, cover_photo=cover),
         "film": _make_album("Film", Album.CURATED, cover_photo=cover, is_film_still_album=True),
-        "person": _make_album("Person", Album.PERSON, cover_photo=cover, is_public=False),
+        "person": _make_album("Person", Album.PERSON, cover_photo=cover),
+        "private_person": _make_album("Private person", Album.PERSON, cover_photo=cover, is_public=False),
         "without_cover": _make_album("No cover", Album.CURATED),
         "private": _make_album("Private", Album.CURATED, cover_photo=cover, is_public=False),
         "auto": _make_album("Auto", Album.AUTO, cover_photo=cover),
@@ -65,17 +66,18 @@ def test_legacy_frontpage_albums_filters_and_paginates(albums: dict[str, Album])
 
     assert {key: default[key] for key in ("start", "end", "total", "max_page", "page")} == {
         "start": 0,
-        "end": 3,
-        "total": 3,
+        "end": 4,
+        "total": 4,
         "max_page": 1,
         "page": 1,
     }
     assert [album["id"] for album in default["albums"]] == [
+        albums["person"].id,
         albums["film"].id,
         albums["collection"].id,
         albums["curated"].id,
     ]
-    assert default["albums"][2] == {
+    assert default["albums"][3] == {
         "id": albums["curated"].id,
         "name": "Tartu",
         "cover_photo_height": 200,
@@ -94,6 +96,16 @@ def test_legacy_frontpage_albums_filters_and_paginates(albums: dict[str, Album])
     assert [album["id"] for album in _legacy_albums(film="on")["albums"]] == [albums["film"].id]
     with patch("ajapaik.ajapaik.album_service.SearchQuerySet", _search_results(albums["curated"], albums["private"])):
         assert [album["id"] for album in _legacy_albums(q="tartu")["albums"]] == [albums["curated"].id]
+    with patch("ajapaik.ajapaik.album_service.SearchQuerySet", _search_results()):
+        empty = _legacy_albums(q="nothing")
+    assert {key: empty[key] for key in ("start", "end", "total", "max_page", "page", "albums")} == {
+        "start": 0,
+        "end": 0,
+        "total": 0,
+        "max_page": 0,
+        "page": 1,
+        "albums": [],
+    }
 
 
 @pytest.mark.django_db
@@ -102,14 +114,15 @@ def test_v2_albums_lists_front_page_albums_newest_first(albums: dict[str, Album]
 
     assert response.status_code == 200
     body = response.json()
-    assert body["pagination"] == {"page": 1, "page_size": 50, "max_page": 1, "total": 3}
+    assert body["pagination"] == {"page": 1, "page_size": 50, "max_page": 1, "total": 4}
     assert [album["id"] for album in body["results"]] == [
+        albums["person"].id,
         albums["film"].id,
         albums["collection"].id,
         albums["curated"].id,
     ]
     cover = albums["curated"].cover_photo
-    assert body["results"][2] == {
+    assert body["results"][3] == {
         "id": albums["curated"].id,
         "name": "Tartu",
         "type": "curated",
@@ -118,7 +131,7 @@ def test_v2_albums_lists_front_page_albums_newest_first(albums: dict[str, Album]
             "photo_id": cover.id,
             "media": {
                 "iiif_service_url": f"/iiif/3/{cover.id}",
-                "version": body["results"][2]["cover"]["media"]["version"],
+                "version": body["results"][3]["cover"]["media"]["version"],
                 "width": 800,
                 "height": 400,
                 "aspect_ratio": 2.0,
@@ -126,7 +139,7 @@ def test_v2_albums_lists_front_page_albums_newest_first(albums: dict[str, Album]
         },
         "stats": {"photos": 10, "geotagged_photos": 4, "rephotos": 2, "comments": 1},
     }
-    assert (body["results"][0]["type"], body["results"][0]["film_stills"]) == ("curated", True)
+    assert (body["results"][1]["type"], body["results"][1]["film_stills"]) == ("curated", True)
 
 
 @pytest.mark.django_db
@@ -139,10 +152,13 @@ def test_v2_albums_filters_by_type_search_and_page(albums: dict[str, Album]) -> 
     assert ids(type="person") == [albums["person"].id]
     assert ids(type="collection") == [albums["collection"].id]
     assert ids(type="film") == [albums["film"].id]
-    second_page = client.get(ALBUMS_URL, {"page": 2, "page_size": 2}).json()
+    second_page = client.get(ALBUMS_URL, {"page": 2, "page_size": 3}).json()
     assert [album["id"] for album in second_page["results"]] == [albums["curated"].id]
-    assert second_page["pagination"] == {"page": 2, "page_size": 2, "max_page": 2, "total": 3}
+    assert second_page["pagination"] == {"page": 2, "page_size": 3, "max_page": 2, "total": 4}
     with patch("ajapaik.ajapaik.album_service.SearchQuerySet", _search_results(albums["curated"], albums["private"])):
         assert ids(q="tartu") == [albums["curated"].id]
+    with patch("ajapaik.ajapaik.album_service.SearchQuerySet", _search_results()):
+        empty = client.get(ALBUMS_URL, {"q": "nothing"}).json()
+    assert empty == {"results": [], "pagination": {"page": 1, "page_size": 50, "max_page": 0, "total": 0}}
     invalid = client.get(ALBUMS_URL, {"type": "auto", "page_size": 201, "page": 0})
     assert (invalid.status_code, set(invalid.json())) == (400, {"type", "page_size", "page"})

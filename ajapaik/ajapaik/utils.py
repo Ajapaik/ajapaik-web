@@ -17,7 +17,8 @@ def get_pagination_parameters(
 ):
     start = (page - 1) * page_size
     max_page = ceil(float(total) / float(page_size))
-    page = min(page, max_page)
+    # An empty result still has page 1.
+    page = max(min(page, max_page), 1)
 
     start = max(start, 0)
     start = min(start, total)

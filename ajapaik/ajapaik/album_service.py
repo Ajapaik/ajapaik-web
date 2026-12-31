@@ -20,7 +20,7 @@ def get_frontpage_albums(q: str = "", people: bool = False, collections: bool = 
     """Albums listed on the front page, unordered. Without type flags, public albums with a cover except auto and favorites albums."""
     albums = Album.objects.all()
     if people:
-        albums = albums.filter(cover_photo__isnull=False, atype=Album.PERSON)
+        albums = albums.filter(cover_photo__isnull=False, atype=Album.PERSON, is_public=True)
     if collections:
         albums = albums.filter(atype=Album.COLLECTION, cover_photo__isnull=False, is_public=True)
     if film:
