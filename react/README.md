@@ -70,6 +70,20 @@ src/
 Add a new feature as a module under `src/app/`, for example `src/app/map/`, and its route to `routes.tsx`.
 Put a component in `core/components/` once a second module needs it.
 
+## Login
+
+The API client sends Django's CSRF token (from the `csrftoken` cookie that `/api/v2/me/` sets) with
+every write. The app has a single login modal; open it with `useLoginModal()` from `app/auth/loginContext`:
+
+```tsx
+const { requireLogin, openLogin } = useLoginModal();
+// Runs at once for logged-in users; others log in first, then it runs.
+requireLogin((session) => like.mutate());
+openLogin({ onSuccess: (session) => navigate("/my-albums") });
+```
+
+It opens over any other modal; closing it leaves the modal below open.
+
 ## Styling
 
 Use Bootstrap's classes and utilities first, and keep custom CSS to a minimum. `src/app/theme.scss` themes
