@@ -10,6 +10,7 @@ from django.utils.crypto import get_random_string
 from ajapaik.ajapaik.models import Album, AlbumPhoto, DifficultyFeedback, GeoTag, Photo, Skip
 
 STREAM_URL = "/stream/"
+NEXT_PHOTO_URL = "/api/v2/geotagging/next-photo/"
 
 
 @pytest.fixture(autouse=True)
@@ -124,3 +125,113 @@ def test_legacy_difficulty_feedback_uses_last_geotag_and_updates_suggestion_leve
     assert (feedback.photo_id, feedback.level, feedback.geotag_id) == (photo.id, 3, geotag.id)
     photo.refresh_from_db()
     assert photo.suggestion_level == 3
+
+
+def _next_photo(client: Client, **params: Any) -> dict[str, Any]:
+    response = client.get(NEXT_PHOTO_URL, params)
+    assert response.status_code == 200, response.content
+    return response.json()
+
+
+@pytest.mark.django_db
+def test_next_photo_requires_a_registered_user() -> None:
+    assert Client().get(NEXT_PHOTO_URL).status_code == 401
+
+
+@pytest.mark.django_db
+def test_next_photo_orders_like_the_legacy_game_and_skips_last_for_the_session() -> None:
+    user = _make_user("v2_novice")
+    other = _make_user("v2_other")
+    hard = _make_photo(suggestion_level=3)
+    easy = _make_photo(suggestion_level=1, lat=58.38, lon=26.72)
+    _geotag(other, easy, azimuth=90)
+    _geotag(other, easy)
+    client = _client_for(user)
+
+    first = _next_photo(client)
+    assert first["photo"]["id"] == easy.id
+    assert first["photo"]["viewer"] == {"liked": False, "loved": False, "has_geotagged": False, "selected": False}
+    assert first["geotagging"] == {
+        "geotagger_count": 1,
+        "geotagger_with_azimuth_count": 1,
+        "viewer_can_confirm_location": True,
+    }
+    assert first["progress"] == {"user_seen_all": False, "nothing_more_to_show": False}
+    easy.refresh_from_db()
+    assert easy.view_count == 1
+
+    assert client.post(f"/api/v2/photos/{easy.id}/geotagging-skips/").status_code == 204
+    assert Skip.objects.filter(user=user.profile, photo=easy).exists()
+    assert _next_photo(client)["photo"]["id"] == hard.id
+    _geotag(user, hard)
+    assert _next_photo(client)["progress"]["user_seen_all"] is True
+
+
+@pytest.mark.django_db
+def test_next_photo_without_photos_and_query_validation() -> None:
+    user = _make_user("v2_empty")
+    owner = _make_user("v2_album_owner")
+    private_album = Album(name="Private", atype=Album.CURATED, is_public=False, owner=owner.profile)
+    private_album.light_save()
+    client = _client_for(user)
+
+    assert _next_photo(client) == {
+        "photo": None,
+        "geotagging": None,
+        "progress": {"user_seen_all": False, "nothing_more_to_show": False},
+    }
+    assert client.get(NEXT_PHOTO_URL, {"album": private_album.id}).status_code == 400
+    assert _next_photo(_client_for(owner), album=private_album.id)["photo"] is None
+
+
+@pytest.mark.django_db
+def test_next_photo_is_limited_to_the_album_and_its_subalbums() -> None:
+    user = _make_user("v2_album_player")
+    album = Album(name="Tartu", atype=Album.CURATED)
+    album.light_save()
+    subalbum = Album(name="Tartu streets", atype=Album.CURATED, subalbum_of=album)
+    subalbum.light_save()
+    in_subalbum = _make_photo(suggestion_level=2)
+    _make_photo(suggestion_level=0)
+    AlbumPhoto.objects.create(album=subalbum, photo=in_subalbum)
+
+    assert _next_photo(_client_for(user), album=album.id)["photo"]["id"] == in_subalbum.id
+
+
+@pytest.mark.django_db
+def test_geotagging_state_shows_whether_the_location_can_be_confirmed() -> None:
+    user = _make_user("v2_confirmer")
+    photo = _make_photo(lat=58.38, lon=26.72)
+    client = _client_for(user)
+    url = f"/api/v2/photos/{photo.id}/geotagging/"
+
+    assert client.get(url).json()["viewer_can_confirm_location"] is True
+    assert client.post(f"/api/v2/photos/{photo.id}/geotag-confirmations/").status_code == 201
+    assert client.get(url).json() == {
+        "geotagger_count": 1,
+        "geotagger_with_azimuth_count": 0,
+        "viewer_can_confirm_location": False,
+    }
+    assert client.get(f"/api/v2/photos/{_make_photo(rephoto_of=photo).id}/geotagging/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_difficulty_feedback_uses_the_latest_geotag_of_this_photo() -> None:
+    user = _make_user("v2_difficulty")
+    photo = _make_photo()
+    other_photo = _make_photo()
+    client = _client_for(user)
+    url = f"/api/v2/photos/{photo.id}/difficulty-feedback/"
+    _geotag(user, other_photo)
+
+    assert client.post(url, {"level": 3}, content_type="application/json").status_code == 409
+    _geotag(user, photo)
+    geotag = _geotag(user, photo)
+    assert client.post(url, {"level": 4}, content_type="application/json").status_code == 400
+
+    response = client.post(url, {"level": 3}, content_type="application/json")
+
+    assert (response.status_code, response.json()) == (201, {"level": 3, "suggestion_level": 3.0})
+    feedback = DifficultyFeedback.objects.get()
+    assert (feedback.photo_id, feedback.geotag_id) == (photo.id, geotag.id)
+

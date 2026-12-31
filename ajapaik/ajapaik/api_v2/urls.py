@@ -37,6 +37,12 @@ from ajapaik.ajapaik.api_v2.curator.views import (
     SelectableAlbumListView,
 )
 from ajapaik.ajapaik.api_v2.datings.views import DatingConfirmationView, PhotoDatingListView
+from ajapaik.ajapaik.api_v2.geotagging.views import (
+    NextPhotoToGeotagView,
+    PhotoDifficultyFeedbackView,
+    PhotoGeotaggingSkipView,
+    PhotoGeotaggingStateView,
+)
 from ajapaik.ajapaik.api_v2.geotags.views import PhotoGeotagConfirmationView, PhotoGeotagListView
 from ajapaik.ajapaik.api_v2.leaderboard.views import AlbumLeaderboardView, LeaderboardView
 from ajapaik.ajapaik.api_v2.people.views import PersonListView
@@ -131,6 +137,22 @@ urlpatterns = [
         "photos/<int:photo_id>/geotag-confirmations/",
         PhotoGeotagConfirmationView.as_view(),
         name="photo_geotag_confirmations",
+    ),
+    path("geotagging/next-photo/", NextPhotoToGeotagView.as_view(), name="geotagging_next_photo"),
+    path(
+        "photos/<int:photo_id>/geotagging/",
+        PhotoGeotaggingStateView.as_view(),
+        name="photo_geotagging",
+    ),
+    path(
+        "photos/<int:photo_id>/geotagging-skips/",
+        PhotoGeotaggingSkipView.as_view(),
+        name="photo_geotagging_skips",
+    ),
+    path(
+        "photos/<int:photo_id>/difficulty-feedback/",
+        PhotoDifficultyFeedbackView.as_view(),
+        name="photo_difficulty_feedback",
     ),
     path(
         "photos/<int:photo_id>/comments/",
