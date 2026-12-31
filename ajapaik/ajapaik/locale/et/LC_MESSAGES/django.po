@@ -2979,3 +2979,9 @@ msgstr "x2 ja y2 peavad olema suuremad kui x1 ja y1."
 
 msgid "Give subject_id, subject_data or both."
 msgstr "Anna subject_id, subject_data või mõlemad."
+
+msgid "Give scene, viewpoint_elevation or both."
+msgstr "Anna scene, viewpoint_elevation või mõlemad."
+
+msgid "Give flip, invert, rotation or any of them together."
+msgstr "Anna flip, invert, rotation või mõni nende kombinatsioon."

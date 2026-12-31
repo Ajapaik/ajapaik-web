@@ -40,6 +40,7 @@ from ajapaik.ajapaik.api_v2.datings.views import DatingConfirmationView, PhotoDa
 from ajapaik.ajapaik.api_v2.geotags.views import PhotoGeotagConfirmationView, PhotoGeotagListView
 from ajapaik.ajapaik.api_v2.leaderboard.views import AlbumLeaderboardView, LeaderboardView
 from ajapaik.ajapaik.api_v2.people.views import PersonListView
+from ajapaik.ajapaik.api_v2.photo_suggestions.views import PhotoCategoriesView, PhotoTransformationsView
 from ajapaik.ajapaik.api_v2.photos.views import (
     GalleryView,
     PhotoDetailView,
@@ -166,6 +167,16 @@ urlpatterns = [
         name="object_annotation_feedback",
     ),
     path("people/", PersonListView.as_view(), name="people"),
+    path(
+        "photos/<int:photo_id>/categories/",
+        PhotoCategoriesView.as_view(),
+        name="photo_categories",
+    ),
+    path(
+        "photos/<int:photo_id>/transformations/",
+        PhotoTransformationsView.as_view(),
+        name="photo_transformations",
+    ),
     # Must stay last: unknown /api/v2/ paths get a JSON 404 instead of the HTML page.
     re_path(r"^.*$", v2_not_found),
 ]

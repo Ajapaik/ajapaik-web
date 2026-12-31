@@ -3214,3 +3214,9 @@ msgstr "x2 and y2 must be greater than x1 and y1."
 
 msgid "Give subject_id, subject_data or both."
 msgstr "Give subject_id, subject_data or both."
+
+msgid "Give scene, viewpoint_elevation or both."
+msgstr "Give scene, viewpoint_elevation or both."
+
+msgid "Give flip, invert, rotation or any of them together."
+msgstr "Give flip, invert, rotation or any of them together."

@@ -25,6 +25,8 @@ VIEWPOINT_ELEVATIONS = {
     Photo.AERIAL: "aerial",
 }
 ALBUM_TYPES = {Album.CURATED: "curated", Album.COLLECTION: "collection"}
+SCENE_CHOICES = list(SCENES.values())
+VIEWPOINT_ELEVATION_CHOICES = list(VIEWPOINT_ELEVATIONS.values())
 
 
 def _enum_field(values: dict[int, str]) -> serializers.ChoiceField:
@@ -332,8 +334,8 @@ class NewRephotoSerializer(serializers.Serializer):
         )
 
 
-class GalleryQuerySerializer(serializers.Serializer):
-    """Query parameters of the gallery; all optional."""
+class PhotoFilterQuerySerializer(serializers.Serializer):
+    """Filters and sorting shared by the gallery and the map; all optional."""
 
     q = serializers.CharField(max_length=255, required=False, default="")
     album = serializers.PrimaryKeyRelatedField(queryset=Album.objects.all(), required=False, default=None)
@@ -356,6 +358,11 @@ class GalleryQuerySerializer(serializers.Serializer):
     high_quality = serializers.BooleanField(required=False, default=False)
     date_from = serializers.DateField(required=False, default=None)
     date_to = serializers.DateField(required=False, default=None)
+
+
+class GalleryQuerySerializer(PhotoFilterQuerySerializer):
+    """Query parameters of the gallery; all optional."""
+
     page = serializers.IntegerField(min_value=1, required=False, default=1)
     page_size = serializers.IntegerField(
         min_value=1, max_value=GALLERY_MAX_PAGE_SIZE, required=False, default=None

@@ -75,9 +75,14 @@ from ajapaik.ajapaik.serializers import (
 from ajapaik.ajapaik.socialaccount.providers.wikimedia_commons.views import (
     WikimediaCommonsOAuth2Adapter,
 )
+from ajapaik.ajapaik.photo_suggestion_service import (
+    get_photo_categories,
+    get_photo_transformations,
+    is_ignored_flip_and_quarter_turn,
+)
 from ajapaik.ajapaik.utils import find_finna_photo_by_url
 from ajapaik.ajapaik_profile.serializers import ProfileLinkSerializer
-from ajapaik.utils import can_action_be_done, suggest_photo_edit
+from ajapaik.utils import suggest_photo_edit
 
 log = logging.getLogger(__name__)
 
@@ -1872,34 +1877,18 @@ class PhotoSuggestion(AjapaikAPIView):
             scene_consensus = "undefined"
             viewpoint_elevation = "undefined"
             viewpoint_elevation_consensus = "undefined"
-            viewpoint_elevation_suggestion = (
-                PhotoViewpointElevationSuggestion.objects.filter(
-                    photo=photo, proposer=request.get_user().profile
-                )
-                .order_by("-created")
-                .first()
-            )
-            if viewpoint_elevation_suggestion:
-                if viewpoint_elevation_suggestion.viewpoint_elevation == 0:
-                    viewpoint_elevation = "Ground"
-                if viewpoint_elevation_suggestion.viewpoint_elevation == 1:
-                    viewpoint_elevation = "Raised"
-                if viewpoint_elevation_suggestion.viewpoint_elevation == 2:
-                    viewpoint_elevation = "Aerial"
+            mine = get_photo_categories(photo, request.get_user().profile)
+            if mine.my_viewpoint_elevation == 0:
+                viewpoint_elevation = "Ground"
+            if mine.my_viewpoint_elevation == 1:
+                viewpoint_elevation = "Raised"
+            if mine.my_viewpoint_elevation == 2:
+                viewpoint_elevation = "Aerial"
 
-            scene_suggestion = (
-                PhotoSceneSuggestion.objects.filter(
-                    photo=photo, proposer=request.get_user().profile
-                )
-                .order_by("-created")
-                .first()
-            )
-
-            if scene_suggestion:
-                if scene_suggestion.scene == 0:
-                    scene = "Interior"
-                if scene_suggestion.scene == 1:
-                    scene = "Exterior"
+            if mine.my_scene == 0:
+                scene = "Interior"
+            if mine.my_scene == 1:
+                scene = "Exterior"
 
             if photo.scene == 0:
                 scene_consensus = "Interior"
@@ -2026,28 +2015,14 @@ class PhotoAppliedOperations(AjapaikAPIView):
             rotated_consensus = "undefined"
             profile = request.get_user().profile
 
-            flip_suggestion = (
-                PhotoFlipSuggestion.objects.filter(photo=photo, proposer=profile)
-                .order_by("-created")
-                .first()
-            )
-            invert_suggestion = (
-                PhotoInvertSuggestion.objects.filter(photo=photo, proposer=profile)
-                .order_by("-created")
-                .first()
-            )
-            rotated_suggestion = (
-                PhotoRotationSuggestion.objects.filter(photo=photo, proposer=profile)
-                .order_by("-created")
-                .first()
-            )
+            mine = get_photo_transformations(photo, profile)
 
-            if flip_suggestion and flip_suggestion.flip:
-                flip = flip_suggestion.flip
-            if invert_suggestion and invert_suggestion.invert:
-                invert = invert_suggestion.invert
-            if rotated_suggestion and rotated_suggestion.rotated:
-                rotated = rotated_suggestion.rotated
+            if mine.my_flip:
+                flip = mine.my_flip
+            if mine.my_invert:
+                invert = mine.my_invert
+            if mine.my_rotation:
+                rotated = mine.my_rotation
 
             if photo.flip is not None:
                 flip_consensus = photo.flip
@@ -2115,27 +2090,14 @@ class PhotoAppliedOperations(AjapaikAPIView):
                 )
 
             original_rotation = photo.rotated
-            original_flip = photo.flip
             if original_rotation is None:
                 original_rotation = 0
-            if original_flip is None:
-                original_flip = False
-            if (
-                rotated is not None
-                and flip is not None
-                and original_flip != flip
-                and abs(rotated - original_rotation) % 180 == 90
-            ):
-                if not can_action_be_done(
-                    PhotoRotationSuggestion, photo, profile, "rotated", rotated
-                ) and can_action_be_done(
-                    PhotoFlipSuggestion, photo, profile, "flip", flip
-                ):
-                    flip = None
-                    rotated = None
-                    response = _(
-                        "Your suggestion has been saved, but previous consensus remains"
-                    )
+            if is_ignored_flip_and_quarter_turn(photo, profile, flip, rotated):
+                flip = None
+                rotated = None
+                response = _(
+                    "Your suggestion has been saved, but previous consensus remains"
+                )
 
             if rotated is not None:
                 response, photo_rotated_suggestions, was_rotate_successful, bar = (

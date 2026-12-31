@@ -13,6 +13,8 @@ from ajapaik.ajapaik.types import (
     GalleryPage,
     GalleryQuery,
     GalleryResults,
+    MapPhotoQuery,
+    MapPhotos,
     PaginationParameters,
     UserMini,
 )
@@ -488,6 +490,8 @@ GALLERY_SCENES = ("interior", "exterior")
 GALLERY_VIEWPOINT_ELEVATIONS = ("ground", "raised", "aerial")
 GALLERY_ORIENTATIONS = ("portrait", "square", "landscape", "panoramic")
 GALLERY_MAX_PAGE_SIZE = 200
+MAP_DEFAULT_LIMIT = 1000
+MAP_MAX_LIMIT = 10000
 
 
 def _legacy_gallery_form_data(query: GalleryQuery) -> dict:
@@ -522,6 +526,16 @@ def _legacy_gallery_form_data(query: GalleryQuery) -> dict:
     }
 
 
+def _liked_photo_ids(profile: Profile | None, photos: list[Photo]) -> set[int] | None:
+    if profile is None:
+        return None
+    return set(
+        PhotoLike.objects.filter(
+            profile=profile, photo_id__in=[photo.id for photo in photos]
+        ).values_list("photo_id", flat=True)
+    )
+
+
 def get_gallery_page(profile: Profile | None, query: GalleryQuery) -> GalleryPage:
     """One page of the gallery, filtered and sorted exactly like the legacy gallery.
 
@@ -533,20 +547,45 @@ def get_gallery_page(profile: Profile | None, query: GalleryQuery) -> GalleryPag
         profile, _legacy_gallery_form_data(query), page_size=query.page_size
     )
     photos = list(results.photos or [])
-    liked_photo_ids = None
-    if profile is not None:
-        liked_photo_ids = set(
-            PhotoLike.objects.filter(
-                profile=profile, photo_id__in=[photo.id for photo in photos]
-            ).values_list("photo_id", flat=True)
-        )
     return GalleryPage(
         photos=photos,
-        liked_photo_ids=liked_photo_ids,
+        liked_photo_ids=_liked_photo_ids(profile, photos),
         page=max(results.page or 1, 1),
         page_size=query.page_size or settings.FRONTPAGE_DEFAULT_PAGE_SIZE,
         max_page=results.max_page or 0,
         total=results.total or 0,
         album=results.album,
         rephotos_by=results.rephoto_album_author,
+    )
+
+
+def get_map_photos(profile: Profile | None, query: MapPhotoQuery) -> MapPhotos:
+    """Original photos inside the bounding box, filtered and sorted like the legacy map.
+
+    ``profile`` is the registered viewer, or None for anonymous visitors.
+    """
+    if query.filters.liked_only and profile is None:
+        raise ValueError("liked_only requires a profile")
+    box = query.bounding_box
+    form_data = _legacy_gallery_form_data(query.filters)
+    form_data["page"] = None
+    # Unused by the filtering, but keeps the bounding box in the photo count cache key.
+    form_data["bounding_box"] = box
+    results = get_filtered_data_for_gallery(
+        profile,
+        form_data,
+        photo_filters={
+            "lat__gte": box.sw_lat,
+            "lon__gte": box.sw_lon,
+            "lat__lte": box.ne_lat,
+            "lon__lte": box.ne_lon,
+        },
+        page_size=query.limit,
+    )
+    photos = list(results.photos or [])
+    return MapPhotos(
+        photos=photos,
+        liked_photo_ids=_liked_photo_ids(profile, photos),
+        limit=query.limit,
+        total=results.total or 0,
     )

@@ -295,6 +295,8 @@ SPECTACULAR_SETTINGS = {
         "CommentReactionEnum": "ajapaik.ajapaik_comments.services.COMMENT_REACTIONS",
         "SubjectGenderEnum": "ajapaik.ajapaik.api_v2.annotations.serializers.GENDER_CHOICES",
         "PersonGenderEnum": "ajapaik.ajapaik.api_v2.people.serializers.PERSON_GENDER_CHOICES",
+        "SceneEnum": "ajapaik.ajapaik.api_v2.photos.serializers.SCENE_CHOICES",
+        "ViewpointElevationEnum": "ajapaik.ajapaik.api_v2.photos.serializers.VIEWPOINT_ELEVATION_CHOICES",
     },
 }
 
