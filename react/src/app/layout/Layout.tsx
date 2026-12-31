@@ -4,6 +4,8 @@ import { Icon } from "../../core/components/Icon";
 import { SearchBox } from "../../core/components/SearchBox";
 import { photoAlbumIcon, photoLibraryIcon } from "../../core/icons/material";
 import { withParams } from "../../core/searchParams";
+import { LoginModalProvider } from "../auth/LoginModalProvider";
+import { UserMenu } from "../auth/UserMenu";
 import logo from "./ajapaik-logo.png";
 
 function navLinkClass({ isActive }: { isActive: boolean }): string {
@@ -38,6 +40,7 @@ function HeaderSearch() {
 
 export function Layout() {
   return (
+    <LoginModalProvider>
     <div className="d-flex flex-column min-vh-100 bg-body-secondary">
       <header
         className="navbar navbar-expand sticky-top bg-black bg-opacity-75 py-1"
@@ -64,11 +67,13 @@ export function Layout() {
           <div data-bs-theme="light">
             <HeaderSearch />
           </div>
+          <UserMenu />
         </nav>
       </header>
       <main className="flex-grow-1 p-1">
         <Outlet />
       </main>
     </div>
+    </LoginModalProvider>
   );
 }
