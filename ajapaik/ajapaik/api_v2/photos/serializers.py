@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -13,6 +14,7 @@ from ajapaik.ajapaik.iiif_utils import build_iiif_service_path, photo_transform_
 from ajapaik.ajapaik.models import Album, Licence, Photo, Profile, Source
 from ajapaik.ajapaik.photo_service import LIKE_LEVEL, LOVE_LEVEL, PhotoDetail
 from ajapaik.ajapaik.types import GalleryPage, GalleryQuery
+from ajapaik.ajapaik_upload.rephoto.services import RephotoUpload
 
 LIKE_LEVELS = {"like": LIKE_LEVEL, "love": LOVE_LEVEL}
 
@@ -278,6 +280,56 @@ class RephotoSerializer(serializers.ModelSerializer):
             "media",
             "camera",
         ]
+
+
+class NewRephotoSerializer(serializers.Serializer):
+    """A rephoto upload (multipart). Camera angles are as reported by the device."""
+
+    image = serializers.ImageField()
+    cropped_image = serializers.ImageField(
+        required=False, default=None, help_text="The rephoto cropped to match the original; replaces scale_factor."
+    )
+    lat = serializers.FloatField(min_value=-85.05115, max_value=85, required=False, default=None)
+    lon = serializers.FloatField(min_value=-180, max_value=180, required=False, default=None)
+    yaw = serializers.FloatField(required=False, default=None)
+    pitch = serializers.FloatField(required=False, default=None)
+    roll = serializers.FloatField(required=False, default=None)
+    gps_accuracy = serializers.FloatField(min_value=0, required=False, default=None, help_text="Metres.")
+    scale_factor = serializers.FloatField(min_value=0, required=False, default=None)
+    overlay_flipped = serializers.BooleanField(
+        required=False, default=False, help_text="The original was mirrored while rephotographing."
+    )
+    description = serializers.CharField(required=False, default=None, allow_blank=True)
+    date_text = serializers.CharField(max_length=255, required=False, default=None)
+    captured_at = serializers.DateTimeField(required=False, default=None)
+    client_upload_id = serializers.CharField(
+        max_length=255,
+        required=False,
+        default=None,
+        help_text="Client-generated id; retrying an upload with the same id returns the rephoto created first.",
+    )
+
+    def validate(self, attrs: dict) -> dict:
+        if (attrs["lat"] is None) != (attrs["lon"] is None):
+            raise serializers.ValidationError(_("Give both latitude and longitude, or neither."))
+        return attrs
+
+    def to_upload(self) -> RephotoUpload:
+        data = self.validated_data
+        return RephotoUpload(
+            image=data["image"],
+            cropped_image=data["cropped_image"],
+            lat=data["lat"],
+            lon=data["lon"],
+            yaw=data["yaw"],
+            pitch=data["pitch"],
+            roll=data["roll"],
+            gps_accuracy=data["gps_accuracy"],
+            scale_factor=data["scale_factor"],
+            description=data["description"],
+            date_text=data["date_text"],
+            date_taken=data["captured_at"],
+        )
 
 
 class GalleryQuerySerializer(serializers.Serializer):

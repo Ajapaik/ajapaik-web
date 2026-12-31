@@ -20,6 +20,7 @@ This is a direction, not an instruction to migrate existing code as part of unre
 - Make the smallest reasonable change that solves the requested problem.
 - Preserve existing behavior unless explicitly asked to change it.
 - Follow existing project conventions.
+- Use descriptive variable names that communicate their purpose. Avoid single-letter names like `c`; use `count` or `category` when that is what the variable represents.
 - Avoid unrelated refactoring, cleanup, renaming, or formatting.
 - Avoid introducing unnecessary abstractions.
 - Do not introduce dependencies, tooling, or architectural changes without explicit approval.

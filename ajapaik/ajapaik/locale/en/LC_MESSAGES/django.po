@@ -3192,3 +3192,6 @@ msgstr "You can only reply to a top-level comment of this photo."
 
 msgid "You can only change your own comments."
 msgstr "You can only change your own comments."
+
+msgid "Give both latitude and longitude, or neither."
+msgstr "Give both latitude and longitude, or neither."

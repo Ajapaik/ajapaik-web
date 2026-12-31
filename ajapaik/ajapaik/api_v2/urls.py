@@ -29,6 +29,7 @@ from ajapaik.ajapaik.api_v2.curator.views import (
 )
 from ajapaik.ajapaik.api_v2.datings.views import DatingConfirmationView, PhotoDatingListView
 from ajapaik.ajapaik.api_v2.geotags.views import PhotoGeotagConfirmationView, PhotoGeotagListView
+from ajapaik.ajapaik.api_v2.leaderboard.views import AlbumLeaderboardView, LeaderboardView
 from ajapaik.ajapaik.api_v2.photos.views import (
     GalleryView,
     PhotoDetailView,
@@ -75,6 +76,12 @@ urlpatterns = [
     path("csv-imports/", CsvImportView.as_view(), name="csv_import"),
     path("photos/", GalleryView.as_view(), name="gallery"),
     path("albums/", AlbumListView.as_view(), name="albums"),
+    path(
+        "albums/<int:album_id>/leaderboard/",
+        AlbumLeaderboardView.as_view(),
+        name="album_leaderboard",
+    ),
+    path("leaderboard/", LeaderboardView.as_view(), name="leaderboard"),
     path("photos/<int:photo_id>/", PhotoDetailView.as_view(), name="photo_detail"),
     path("photos/<int:photo_id>/like/", PhotoLikeView.as_view(), name="photo_like"),
     path(

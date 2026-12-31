@@ -1,18 +1,23 @@
+from django.db import transaction
 from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema
+from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated, NotFound
 from rest_framework.generics import ListAPIView
 from rest_framework.pagination import LimitOffsetPagination
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ajapaik.ajapaik.api_v2.base import V2APIMixin
+from ajapaik.ajapaik.api_v2.permissions import IsRegisteredUserOrReadOnly
 from ajapaik.ajapaik.api_v2.photos.serializers import (
     LIKE_LEVELS,
     GalleryPageSerializer,
     GalleryQuerySerializer,
+    NewRephotoSerializer,
     PhotoDetailSerializer,
     PhotoLikeRequestSerializer,
     PhotoLikeSerializer,
@@ -22,6 +27,13 @@ from ajapaik.ajapaik.decorators import _is_registered_user
 from ajapaik.ajapaik.gallery_service import get_gallery_page
 from ajapaik.ajapaik.models import Photo
 from ajapaik.ajapaik.photo_service import get_photo_detail, get_photo_rephotos, set_photo_like
+from ajapaik.ajapaik_upload.rephoto.services import (
+    add_rephoto,
+    client_upload_lock,
+    complete_rephoto_upload,
+    find_recent_duplicate,
+    remember_client_upload,
+)
 
 
 class GalleryView(V2APIMixin, APIView):
@@ -59,9 +71,10 @@ class PhotoDetailView(V2APIMixin, APIView):
 
 
 class PhotoRephotoListView(V2APIMixin, ListAPIView):
-    """Rephotos of an original photo, oldest first."""
+    """Rephotos of an original photo, oldest first. Anyone may read; registered users may upload a rephoto."""
 
-    permission_classes = [AllowAny]
+    permission_classes = [IsRegisteredUserOrReadOnly]
+    parser_classes = [MultiPartParser]
     serializer_class = RephotoSerializer
     pagination_class = LimitOffsetPagination
 
@@ -70,6 +83,30 @@ class PhotoRephotoListView(V2APIMixin, ListAPIView):
         if rephotos is None:
             raise NotFound
         return rephotos
+
+    @extend_schema(request=NewRephotoSerializer, responses={200: RephotoSerializer, 201: RephotoSerializer})
+    def post(self, request: Request, photo_id: int) -> Response:
+        """Upload a rephoto. A retry or a repeated upload within 90 seconds returns the existing rephoto with 200."""
+        photo = Photo.objects.filter(pk=photo_id, rephoto_of__isnull=True).first()
+        if photo is None:
+            raise NotFound
+        serializer = NewRephotoSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        profile = request.user.profile
+        client_upload_id = serializer.validated_data["client_upload_id"]
+        overlay_flipped = serializer.validated_data["overlay_flipped"]
+        with client_upload_lock(client_upload_id) as uploaded_id:
+            existing = Photo.objects.filter(pk=uploaded_id).first() if uploaded_id else None
+            existing = existing or find_recent_duplicate(profile, photo)
+            if existing is not None:
+                remember_client_upload(client_upload_id, existing.pk)
+                return Response(RephotoSerializer(existing).data)
+            with transaction.atomic():
+                rephoto = add_rephoto(profile, photo, serializer.to_upload(), overlay_flipped=overlay_flipped)
+                complete_rephoto_upload(profile, photo, overlay_flipped)
+            remember_client_upload(client_upload_id, rephoto.pk)
+        rephoto.refresh_from_db()
+        return Response(RephotoSerializer(rephoto).data, status=status.HTTP_201_CREATED)
 
 
 class PhotoLikeView(V2APIMixin, APIView):

@@ -2957,3 +2957,6 @@ msgstr "Vastata saab ainult selle foto ?lemise taseme kommentaarile."
 
 msgid "You can only change your own comments."
 msgstr "Muuta saab ainult enda kommentaare."
+
+msgid "Give both latitude and longitude, or neither."
+msgstr "Anna nii laius- kui ka pikkuskraad v?i mitte kumbagi."
