@@ -21,15 +21,17 @@ from ajapaik.ajapaik.models import (
     Album,
     AlbumPhoto,
     Area,
-    DifficultyFeedback,
     GeoTag,
     Photo,
-    Skip,
-    _calc_trustworthiness,
 )
 from ajapaik.ajapaik.serializers import PhotoMiniSerializer
 from ajapaik.ajapaik.views import _get_album_choices
-from ajapaik.ajapaik_geotags.services import add_geotag, confirm_geotag
+from ajapaik.ajapaik_geotags.services import (
+    add_difficulty_feedback,
+    add_geotag,
+    confirm_geotag,
+    skip_photo_to_geotag,
+)
 
 
 @registered_api_login_required
@@ -56,13 +58,9 @@ def geotag_add(request):
             and "lon" not in submit_geotag_form.cleaned_data
             and "photo_id" in submit_geotag_form.data
         ):
-            Skip(user=profile, photo_id=submit_geotag_form.data["photo_id"]).save()
-            if "user_skip_array" not in request.session:
-                request.session["user_skip_array"] = []
-            request.session["user_skip_array"].append(
-                submit_geotag_form.data["photo_id"]
-            )
-            request.session.modified = True
+            photo = Photo.objects.filter(pk=submit_geotag_form.data["photo_id"]).first()
+            if photo is not None:
+                skip_photo_to_geotag(profile, photo, request.session)
 
     context["was_flip_successful"] = was_flip_successful
     context["flip_response"] = flip_response
@@ -88,7 +86,6 @@ def difficulty_feedback(request):
     # FIXME: Form, better error handling
     if not user_profile:
         return HttpResponse("Error", status=500)
-    user_trustworthiness = _calc_trustworthiness(user_profile.pk)
     user_last_geotag = (
         GeoTag.objects.filter(user=user_profile).order_by("-created").first()
     )
@@ -96,17 +93,8 @@ def difficulty_feedback(request):
     photo_id = request.POST.get("photo_id") or None
     # FIXME: Why so many lines?
     if user_profile and level and photo_id and user_last_geotag:
-        feedback_object = DifficultyFeedback()
-        feedback_object.user_profile = user_profile
-        feedback_object.level = level
-        feedback_object.photo_id = photo_id
-        feedback_object.trustworthiness = user_trustworthiness
-        feedback_object.geotag = user_last_geotag
-        feedback_object.save()
-        photo = Photo.objects.get(id=photo_id)
-        # FIXME: Shouldn't use costly set_calculated_fields here, maybe send extra var to lighten it
-        photo.set_calculated_fields()
-        photo.save()
+        # Legacy quirk: the feedback is linked to the user's latest geotag, even if it is of another photo.
+        add_difficulty_feedback(user_profile, Photo.objects.get(id=photo_id), user_last_geotag, level)
 
     return HttpResponse("OK")
 

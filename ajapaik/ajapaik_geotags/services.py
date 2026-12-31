@@ -1,15 +1,21 @@
+from collections.abc import Collection
 from dataclasses import dataclass
 
+from django.contrib.sessions.backends.base import SessionBase
 from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from ajapaik.ajapaik.models import (
+    Album,
+    Area,
+    DifficultyFeedback,
     GeoTag,
     Photo,
     PhotoFlipSuggestion,
     Points,
     Profile,
+    Skip,
     _calc_trustworthiness,
 )
 from ajapaik.utils import angle_diff, distance_in_meters, suggest_photo_edit
@@ -17,6 +23,10 @@ from ajapaik.utils import angle_diff, distance_in_meters, suggest_photo_edit
 # Points for an azimuth that differs 0..15 degrees from the photo's estimated azimuth.
 AZIMUTH_POINTS_BY_DEGREE_ERROR = [100, 99, 97, 93, 87, 83, 79, 73, 67, 61, 55, 46, 37, 28, 19, 10]
 FLIP_SUGGESTION_POINTS = 40
+# Users below this trustworthiness only get the easiest photos they have not seen.
+NOVICE_TRUSTWORTHINESS = 0.25
+# Session key of photo ids skipped in the current session, shared with the legacy game.
+SESSION_SKIPS_KEY = "user_skip_array"
 
 
 @dataclass(frozen=True)
@@ -165,19 +175,23 @@ def add_geotag(profile: Profile, new_geotag: GeoTag) -> GeotagResult:
     )
 
 
+def _can_confirm_location(profile: Profile, photo: Photo) -> bool:
+    last_confirmation = (
+        photo.geotags.filter(user_id=profile.id, type=GeoTag.CONFIRMATION).order_by("-created").first()
+    )
+    return not last_confirmation or bool(
+        photo.lat
+        and photo.lon
+        and (last_confirmation.lat != photo.lat and last_confirmation.lon != photo.lon)
+    )
+
+
 def confirm_geotag(profile: Profile, photo: Photo) -> GeotagConfirmationResult:
     """Confirm the photo's current estimated location and award points.
 
     A user can confirm again only after the estimated location has changed.
     """
-    last_confirmation = (
-        photo.geotags.filter(user_id=profile.id, type=GeoTag.CONFIRMATION).order_by("-created").first()
-    )
-    can_confirm = not last_confirmation or (
-        photo.lat
-        and photo.lon
-        and (last_confirmation.lat != photo.lat and last_confirmation.lon != photo.lon)
-    )
+    can_confirm = _can_confirm_location(profile, photo)
     if can_confirm:
         trust = _calc_trustworthiness(profile.id)
         confirmed_geotag = GeoTag(
@@ -209,4 +223,125 @@ def confirm_geotag(profile: Profile, photo: Photo) -> GeotagConfirmationResult:
         photo.latest_geotag = timezone.now()
         photo.save()
         profile.set_calculated_fields()
-    return GeotagConfirmationResult(confirmed=bool(can_confirm), geotagger_count=get_geotagger_count(photo))
+    return GeotagConfirmationResult(confirmed=can_confirm, geotagger_count=get_geotagger_count(photo))
+
+
+@dataclass(frozen=True)
+class NextPhotoToGeotag:
+    # None only when there are no photos to geotag at all.
+    photo: Photo | None
+    # The user has geotagged or skipped every photo; the photo is one they have seen.
+    user_seen_all: bool
+    # Nothing new is left, not even skipped photos or ones without a correct geotag from the user.
+    nothing_more_to_show: bool
+
+
+def get_photos_to_geotag(album: Album | None = None, area: Area | None = None) -> QuerySet[Photo]:
+    """Original photos of the album and its non-import subalbums, or of the area, or all of them."""
+    photos = Photo.objects.filter(rephoto_of__isnull=True)
+    if album is not None:
+        photo_ids = list(album.photos.values_list("id", flat=True))
+        for subalbum in album.subalbums.exclude(atype=Album.AUTO):
+            photo_ids += list(subalbum.photos.values_list("id", flat=True))
+        return photos.filter(pk__in=photo_ids)
+    if area is not None:
+        return photos.filter(area=area)
+    return photos
+
+
+def get_session_skipped_photo_ids(session: SessionBase) -> list:
+    return session.get(SESSION_SKIPS_KEY) or []
+
+
+def choose_next_photo_to_geotag(
+    profile: Profile, photos: QuerySet[Photo], session_skipped_photo_ids: Collection
+) -> NextPhotoToGeotag:
+    """The next photo of the geotagging game, counted as viewed.
+
+    Novices get the easiest photos they have not seen. Experienced users get unseen photos at random, then
+    photos skipped in earlier sessions, then photos they have no correct geotag for, then any photo.
+    """
+    photo_ids = frozenset(photos.values_list("id", flat=True))
+    user_geotags = GeoTag.objects.filter(user=profile, photo_id__in=photo_ids)
+    geotagged_ids = set(user_geotags.distinct("photo_id").values_list("photo_id", flat=True))
+    skipped_ids = set(
+        Skip.objects.filter(user=profile, photo_id__in=photo_ids).distinct("photo_id").values_list("photo_id", flat=True)
+    )
+    seen_ids = geotagged_ids | skipped_ids
+    user_seen_all = False
+    nothing_more_to_show = False
+
+    if _calc_trustworthiness(profile.pk) < NOVICE_TRUSTWORTHINESS:
+        candidates = photos.exclude(id__in=seen_ids).order_by("suggestion_level", "-confidence")
+        if not candidates.exists():
+            user_seen_all = True
+            candidates = photos.order_by("?")
+    else:
+        candidates = photos.exclude(id__in=seen_ids).order_by("?")
+        if not candidates.exists():
+            user_seen_all = True
+            candidates = (
+                photos.filter(id__in=skipped_ids - geotagged_ids)
+                .exclude(id__in=session_skipped_photo_ids)
+                .order_by("?")
+            )
+            if not candidates.exists():
+                incorrect_ids = set(
+                    user_geotags.filter(is_correct=False).distinct("photo_id").values_list("photo_id", flat=True)
+                )
+                correct_ids = set(
+                    user_geotags.filter(is_correct=True).distinct("photo_id").values_list("photo_id", flat=True)
+                )
+                candidates = photos.filter(id__in=incorrect_ids - correct_ids).order_by("?")
+                if not candidates.exists():
+                    candidates = photos.order_by("?")
+                    nothing_more_to_show = True
+
+    photo = candidates.first()
+    if photo is not None:
+        photo.view_count += 1
+        photo.light_save()
+    return NextPhotoToGeotag(photo=photo, user_seen_all=user_seen_all, nothing_more_to_show=nothing_more_to_show)
+
+
+def skip_photo_to_geotag(profile: Profile, photo: Photo, session: SessionBase) -> None:
+    """Remember that the user skipped the photo; skipped photos come back only in later sessions."""
+    Skip.objects.create(user=profile, photo=photo)
+    session[SESSION_SKIPS_KEY] = [*get_session_skipped_photo_ids(session), photo.id]
+    session.modified = True
+
+
+def add_difficulty_feedback(profile: Profile, photo: Photo, geotag: GeoTag, level: int) -> DifficultyFeedback:
+    """Rate how hard the photo was to geotag; the photo's difficulty is an average weighed by trustworthiness."""
+    feedback = DifficultyFeedback.objects.create(
+        user_profile=profile,
+        level=level,
+        photo=photo,
+        trustworthiness=_calc_trustworthiness(profile.pk),
+        geotag=geotag,
+    )
+    photo.set_calculated_fields()
+    photo.save()
+    return feedback
+
+
+@dataclass(frozen=True)
+class GeotaggingState:
+    """What the geotagging game shows about a photo besides its details."""
+
+    geotagger_count: int
+    geotagger_with_azimuth_count: int
+    # The photo has a location that the user has not confirmed yet.
+    viewer_can_confirm_location: bool
+
+
+def get_geotagging_state(profile: Profile, photo: Photo) -> GeotaggingState:
+    geotags = GeoTag.objects.filter(photo=photo)
+    return GeotaggingState(
+        geotagger_count=get_geotagger_count(photo),
+        geotagger_with_azimuth_count=geotags.filter(azimuth__isnull=False).distinct("user").count(),
+        viewer_can_confirm_location=photo.lat is not None
+        and photo.lon is not None
+        and _can_confirm_location(profile, photo),
+    )
+

@@ -159,6 +159,7 @@ def test_legacy_upload_selection_links_photos_awards_points_and_sets_cover() -> 
     owner = _make_user("legacy_album_owner")
     first, second = _make_photo(), _make_photo()
     album = _make_album(user.profile, "Mine")
+    open_album = _make_album(owner.profile, "Open", is_public=False, open=True)
     private_album = _make_album(owner.profile, "Not mine", is_public=False)
     AlbumPhoto.objects.create(album=album, photo=second, profile=user.profile, type=AlbumPhoto.CURATED)
     client = Client()
@@ -166,7 +167,7 @@ def test_legacy_upload_selection_links_photos_awards_points_and_sets_cover() -> 
 
     response = json.loads(client.post(
         "/upload-selection/",
-        {"selection": json.dumps([first.id, second.id]), "albums": [album.id, private_album.id]},
+        {"selection": json.dumps([first.id, second.id]), "albums": [album.id, open_album.id, private_album.id]},
     ).content)
 
     assert response == {"ajapaik_facebook_link": response["ajapaik_facebook_link"], "error": False,
@@ -174,14 +175,22 @@ def test_legacy_upload_selection_links_photos_awards_points_and_sets_cover() -> 
     assert set(AlbumPhoto.objects.filter(album=album).values_list("photo_id", "type")) == {
         (first.id, AlbumPhoto.RECURATED), (second.id, AlbumPhoto.CURATED)
     }
-    assert set(AlbumPhoto.objects.filter(album=private_album).values_list("photo_id", flat=True)) == {first.id, second.id}
+    assert set(AlbumPhoto.objects.filter(album=open_album).values_list("photo_id", flat=True)) == {first.id, second.id}
+    # Other users' private albums are skipped, as in v2.
+    assert not AlbumPhoto.objects.filter(album=private_album).exists()
     assert sorted(Points.objects.filter(user=user.profile).values_list("album_id", "photo_id", "points")) == sorted(
-        [(album.id, first.id, 30), (private_album.id, first.id, 30), (private_album.id, second.id, 30)]
+        [(album.id, first.id, 30), (open_album.id, first.id, 30), (open_album.id, second.id, 30)]
     )
     album.refresh_from_db()
-    private_album.refresh_from_db()
-    assert (album.cover_photo_id, private_album.cover_photo_id) == (first.id, first.id)
+    open_album.refresh_from_db()
+    assert (album.cover_photo_id, open_album.cover_photo_id) == (first.id, first.id)
     assert album.photo_count_with_subalbums == 2
+
+    only_private = json.loads(client.post(
+        "/upload-selection/", {"selection": json.dumps([first.id]), "albums": [private_album.id]}
+    ).content)
+    assert only_private["error"] == "Cannot upload to these albums"
+    assert not AlbumPhoto.objects.filter(album=private_album).exists()
 
 
 @pytest.mark.django_db

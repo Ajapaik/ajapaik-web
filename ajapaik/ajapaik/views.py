@@ -52,6 +52,7 @@ from ajapaik.ajapaik.models import (
     MuisCollection,
     Photo,
     PhotoLike,
+    Profile,
 )
 from ajapaik.ajapaik.photo_selection_service import get_selected_photo_ids, save_selected_photo_ids
 from ajapaik.ajapaik.serializers import (
@@ -67,6 +68,11 @@ from ajapaik.ajapaik.serializers import (
 from ajapaik.ajapaik.stats_sql import AlbumStats
 from ajapaik.ajapaik.user_middleware import is_bot_request
 from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
+from ajapaik.ajapaik_geotags.services import (
+    choose_next_photo_to_geotag,
+    get_photos_to_geotag,
+    get_session_skipped_photo_ids,
+)
 from ajapaik.utils import (
     calculate_thumbnail_size,
     calculate_thumbnail_size_max_height,
@@ -75,6 +81,7 @@ from ajapaik.utils import (
 )
 
 from .album_service import add_photos_to_albums, get_frontpage_albums
+from ajapaik.ajapaik_curator.services import get_selectable_albums
 from .gallery_service import get_filtered_data_for_gallery
 from .photo_service import LIKE_LEVEL, LOVE_LEVEL, get_photo_liker_count, set_photo_like
 from .utils import get_pagination_parameters, is_ajax
@@ -337,70 +344,45 @@ def _get_album_choices(qs=None, start=None, end=None):
     return albums
 
 
+def _get_game_json_photo(photo: Photo | None, profile: Profile) -> dict:
+    if photo is None:
+        return {}
+    last_confirm_geotag_by_this_user = (
+        photo.geotags.filter(user_id=profile.id, type=GeoTag.CONFIRMATION)
+        .order_by("-created")
+        .first()
+    )
+    photo.user_already_confirmed = bool(
+        last_confirm_geotag_by_this_user
+        and photo.lat == last_confirm_geotag_by_this_user.lat
+        and photo.lon == last_confirm_geotag_by_this_user.lon
+    )
+    photo.user_already_geotagged = photo.geotags.filter(user_id=profile.id).exists()
+    photo.user_likes = PhotoLike.objects.filter(profile=profile, photo=photo, level=1).exists()
+    photo.user_loves = PhotoLike.objects.filter(profile=profile, photo=photo, level=2).exists()
+    photo.user_like_count = PhotoLike.objects.filter(photo=photo).distinct("profile").count()
+    return Photo.get_game_json_format_photo(photo)
+
+
 def fetch_stream(request):
     profile = request.get_user().profile
     form = GameNextPhotoForm(request.GET)
     data = {"photo": None, "userSeenAll": False, "nothingMoreToShow": False}
     if form.is_valid():
-        qs = Photo.objects.filter(rephoto_of__isnull=True)
-        form_area = form.cleaned_data["area"]
-        form_album = form.cleaned_data["album"]
         form_photo = form.cleaned_data["photo"]
-        # TODO: Correct implementation
         if form_photo:
-            form_photo.user_already_confirmed = False
-            last_confirm_geotag_by_this_user_for_photo = (
-                form_photo.geotags.filter(user_id=profile.id, type=GeoTag.CONFIRMATION)
-                .order_by("-created")
-                .first()
-            )
-            if last_confirm_geotag_by_this_user_for_photo and (
-                form_photo.lat == last_confirm_geotag_by_this_user_for_photo.lat
-                and form_photo.lon == last_confirm_geotag_by_this_user_for_photo.lon
-            ):
-                form_photo.user_already_confirmed = True
-            form_photo.user_already_geotagged = form_photo.geotags.filter(
-                user_id=profile.id
-            ).exists()
-            form_photo.user_likes = PhotoLike.objects.filter(
-                profile=profile, photo=form_photo, level=1
-            ).exists()
-            form_photo.user_loves = PhotoLike.objects.filter(
-                profile=profile, photo=form_photo, level=2
-            ).exists()
-            form_photo.user_like_count = (
-                PhotoLike.objects.filter(photo=form_photo).distinct("profile").count()
+            data["photo"] = _get_game_json_photo(form_photo, profile)
+        else:
+            next_photo = choose_next_photo_to_geotag(
+                profile,
+                get_photos_to_geotag(form.cleaned_data["album"], form.cleaned_data["area"]),
+                get_session_skipped_photo_ids(request.session),
             )
             data = {
-                "photo": Photo.get_game_json_format_photo(form_photo),
-                "userSeenAll": False,
-                "nothingMoreToShow": False,
+                "photo": _get_game_json_photo(next_photo.photo, profile),
+                "userSeenAll": next_photo.user_seen_all,
+                "nothingMoreToShow": next_photo.nothing_more_to_show,
             }
-        else:
-            if form_album:
-                # TODO: Could be done later where we're frying our brains with nextPhoto logic anyway
-                photos_ids_in_album = list(
-                    form_album.photos.values_list("id", flat=True)
-                )
-                subalbums = form_album.subalbums.exclude(atype=Album.AUTO)
-                for sa in subalbums:
-                    photos_ids_in_subalbum = list(
-                        sa.photos.values_list("id", flat=True)
-                    )
-                    photos_ids_in_album += photos_ids_in_subalbum
-                qs = qs.filter(pk__in=photos_ids_in_album)
-            elif form_area:
-                qs = qs.filter(area=form_area)
-            # FIXME: Ugly
-            try:
-                response = Photo.get_next_photo_to_geotag(qs, request)
-                data = {
-                    "photo": response[0],
-                    "userSeenAll": response[1],
-                    "nothingMoreToShow": response[2],
-                }
-            except IndexError:
-                pass
 
     return HttpResponse(json.dumps(data), content_type="application/json")
 
@@ -661,7 +643,7 @@ def upload_photo_selection(request):
     context = {"ajapaik_facebook_link": settings.AJAPAIK_FACEBOOK_LINK, "error": False}
     profile = request.get_user().profile
     if form.is_valid() and profile.is_legit():
-        albums = Album.objects.filter(id__in=request.POST.getlist("albums"))
+        albums = get_selectable_albums(profile).filter(id__in=request.POST.getlist("albums"))
         photo_ids = json.loads(form.cleaned_data["selection"])
 
         if not albums.exists():

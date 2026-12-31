@@ -336,6 +336,16 @@ class NewRephotoSerializer(serializers.Serializer):
         )
 
 
+def validate_visible_album(serializer: serializers.Serializer, album: Album | None) -> Album | None:
+    """Validates the ``album`` field: the context's ``profile``, the registered viewer or None, must see it."""
+    profile = serializer.context.get("profile")
+    if album is not None and not Album.objects.filter(visible_albums(profile), pk=album.pk).exists():
+        # The same error as for an unknown id, so private albums do not reveal that they exist.
+        field = serializer.fields["album"]
+        raise serializers.ValidationError(field.error_messages["does_not_exist"].format(pk_value=album.pk))
+    return album
+
+
 class PhotoFilterQuerySerializer(serializers.Serializer):
     """Filters and sorting shared by the gallery and the map; all optional.
 
@@ -365,12 +375,7 @@ class PhotoFilterQuerySerializer(serializers.Serializer):
     date_to = serializers.DateField(required=False, default=None)
 
     def validate_album(self, album: Album | None) -> Album | None:
-        profile = self.context.get("profile")
-        if album is not None and not Album.objects.filter(visible_albums(profile), pk=album.pk).exists():
-            # The same error as for an unknown id, so private albums do not reveal that they exist.
-            field = self.fields["album"]
-            raise serializers.ValidationError(field.error_messages["does_not_exist"].format(pk_value=album.pk))
-        return album
+        return validate_visible_album(self, album)
 
 
 class GalleryQuerySerializer(PhotoFilterQuerySerializer):
