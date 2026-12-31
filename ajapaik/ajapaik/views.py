@@ -19,8 +19,6 @@ from django.utils.translation import gettext as _
 from django.views.decorators.cache import cache_control
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import condition
-from haystack.inputs import AutoQuery
-from haystack.query import SearchQuerySet
 from PIL import Image, ImageFile
 from rest_framework.renderers import JSONRenderer
 from sorl.thumbnail import delete, get_thumbnail
@@ -76,6 +74,7 @@ from ajapaik.utils import (
     last_modified,
 )
 
+from .album_service import get_frontpage_albums
 from .gallery_service import get_filtered_data_for_gallery
 from .photo_service import LIKE_LEVEL, LOVE_LEVEL, get_photo_liker_count, set_photo_like
 from .utils import get_pagination_parameters, is_ajax
@@ -547,25 +546,12 @@ def frontpage_async_albums(request):
             page = 1
         page_size = settings.FRONTPAGE_DEFAULT_ALBUM_PAGE_SIZE
 
-        albums = Album.objects
-        if form.cleaned_data["people"]:
-            albums = albums.filter(cover_photo__isnull=False, atype=Album.PERSON)
-        if form.cleaned_data["collections"]:
-            albums = albums.filter(
-                atype=Album.COLLECTION, cover_photo__isnull=False, is_public=True
-            )
-        if form.cleaned_data["film"]:
-            albums = albums.filter(
-                is_film_still_album=True, cover_photo__isnull=False, is_public=True
-            )
-        if albums == Album.objects:
-            albums = albums.exclude(atype__in=[Album.AUTO, Album.FAVORITES]).filter(
-                cover_photo__isnull=False, is_public=True
-            )
-        q = form.cleaned_data["q"]
-        if q:
-            sqs = SearchQuerySet().models(Album).filter(content=AutoQuery(q))
-            albums = albums.filter(pk__in=[r.pk for r in sqs])
+        albums = get_frontpage_albums(
+            form.cleaned_data["q"],
+            people=form.cleaned_data["people"],
+            collections=form.cleaned_data["collections"],
+            film=form.cleaned_data["film"],
+        )
         total = albums.count()
 
         start, end, max_page, page = get_pagination_parameters(page, total, page_size)

@@ -2,6 +2,7 @@ from django.urls import path, re_path
 from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import IsAdminUser
 
+from ajapaik.ajapaik.api_v2.albums.views import AlbumListView
 from ajapaik.ajapaik.api_v2.auth.views import (
     LoginView,
     LogoutView,
@@ -11,7 +12,11 @@ from ajapaik.ajapaik.api_v2.auth.views import (
     RegistrationView,
 )
 from ajapaik.ajapaik.api_v2.base import V2SessionAuthentication, v2_not_found
-from ajapaik.ajapaik.api_v2.comments.views import CommentDetailView, PhotoCommentListView
+from ajapaik.ajapaik.api_v2.comments.views import (
+    CommentDetailView,
+    CommentReactionView,
+    PhotoCommentListView,
+)
 from ajapaik.ajapaik.api_v2.csv_import.views import CsvImportView
 from ajapaik.ajapaik.api_v2.curator.views import (
     CuratorSearchView,
@@ -69,6 +74,7 @@ urlpatterns = [
     path("curator/uploads/", CuratorUploadView.as_view(), name="curator_uploads"),
     path("csv-imports/", CsvImportView.as_view(), name="csv_import"),
     path("photos/", GalleryView.as_view(), name="gallery"),
+    path("albums/", AlbumListView.as_view(), name="albums"),
     path("photos/<int:photo_id>/", PhotoDetailView.as_view(), name="photo_detail"),
     path("photos/<int:photo_id>/like/", PhotoLikeView.as_view(), name="photo_like"),
     path(
@@ -102,6 +108,11 @@ urlpatterns = [
         name="photo_comments",
     ),
     path("comments/<int:comment_id>/", CommentDetailView.as_view(), name="comment_detail"),
+    path(
+        "comments/<int:comment_id>/reaction/",
+        CommentReactionView.as_view(),
+        name="comment_reaction",
+    ),
     # Must stay last: unknown /api/v2/ paths get a JSON 404 instead of the HTML page.
     re_path(r"^.*$", v2_not_found),
 ]

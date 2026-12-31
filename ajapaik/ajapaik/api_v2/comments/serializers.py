@@ -2,6 +2,7 @@ from django_comments_xtd.conf.defaults import COMMENT_MAX_LENGTH
 from rest_framework import serializers
 
 from ajapaik.ajapaik.models import MyXtdComment
+from ajapaik.ajapaik_comments.services import COMMENT_REACTIONS
 
 
 class CommentTextSerializer(serializers.Serializer):
@@ -31,18 +32,19 @@ class CommentAuthorSerializer(serializers.Serializer):
 
 
 class CommentReactionsSerializer(serializers.Serializer):
-    likes = serializers.SerializerMethodField()
-    dislikes = serializers.SerializerMethodField()
+    likes = serializers.IntegerField(source="like_count_value", read_only=True)
+    dislikes = serializers.IntegerField(source="dislike_count_value", read_only=True)
+    mine = serializers.ChoiceField(
+        source="viewer_reaction",
+        choices=COMMENT_REACTIONS,
+        allow_null=True,
+        read_only=True,
+        help_text="The current user's reaction; null when none or not logged in.",
+    )
 
-    def get_likes(self, comment: MyXtdComment) -> int:
-        if hasattr(comment, "like_count_value"):
-            return comment.like_count_value
-        return comment.like_count()
 
-    def get_dislikes(self, comment: MyXtdComment) -> int:
-        if hasattr(comment, "dislike_count_value"):
-            return comment.dislike_count_value
-        return comment.dislike_count()
+class CommentReactionRequestSerializer(serializers.Serializer):
+    reaction = serializers.ChoiceField(choices=COMMENT_REACTIONS)
 
 
 class CommentSerializer(serializers.ModelSerializer):

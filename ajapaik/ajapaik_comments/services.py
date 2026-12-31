@@ -9,7 +9,7 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.db import transaction
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, QuerySet
 from django.utils import timezone
 from django_comments.models import CommentFlag
 from django_comments_xtd.models import DISLIKEDIT_FLAG, LIKEDIT_FLAG
@@ -24,6 +24,12 @@ class NotCommentAuthor(Exception):
 
 class InvalidReplyTarget(Exception):
     pass
+
+
+# Reactions are stored as xtd comment flags; a user has at most one reaction per comment.
+REACTION_FLAGS = {"like": LIKEDIT_FLAG, "dislike": DISLIKEDIT_FLAG}
+COMMENT_REACTIONS = list(REACTION_FLAGS)
+_REACTIONS_BY_FLAG = {flag: reaction for reaction, flag in REACTION_FLAGS.items()}
 
 
 @dataclass(frozen=True)
@@ -41,20 +47,28 @@ def _photo_comments(photo: Photo) -> QuerySet[MyXtdComment]:
     )
 
 
-def get_photo_comment_threads(photo: Photo) -> list[MyXtdComment]:
-    """Top-level comments of a photo that are not removed, oldest first.
+def attach_reactions(comments: list[MyXtdComment], user: User | None) -> None:
+    """Set ``like_count_value``, ``dislike_count_value`` and the user's ``viewer_reaction`` on each comment."""
+    ids = [comment.pk for comment in comments]
+    flags = CommentFlag.objects.filter(comment_id__in=ids, flag__in=REACTION_FLAGS.values())
+    counts = {
+        (row["comment_id"], row["flag"]): row["count"]
+        for row in flags.values("comment_id", "flag").annotate(count=Count("id"))
+    }
+    mine = dict(flags.filter(user=user).values_list("comment_id", "flag")) if user is not None else {}
+    for comment in comments:
+        comment.like_count_value = counts.get((comment.pk, LIKEDIT_FLAG), 0)
+        comment.dislike_count_value = counts.get((comment.pk, DISLIKEDIT_FLAG), 0)
+        comment.viewer_reaction = _REACTIONS_BY_FLAG.get(mine.get(comment.pk))
+
+
+def get_photo_comment_threads(photo: Photo, user: User | None = None) -> list[MyXtdComment]:
+    """Top-level comments of a photo that are not removed, oldest first, with reactions (see ``attach_reactions``).
 
     Each comment has its replies, oldest first, in a ``replies`` list.
     """
-    comments = list(
-        _photo_comments(photo)
-        .select_related("user__profile")
-        .annotate(
-            like_count_value=Count("flags", filter=Q(flags__flag=LIKEDIT_FLAG)),
-            dislike_count_value=Count("flags", filter=Q(flags__flag=DISLIKEDIT_FLAG)),
-        )
-        .order_by("submit_date", "id")
-    )
+    comments = list(_photo_comments(photo).select_related("user__profile").order_by("submit_date", "id"))
+    attach_reactions(comments, user)
     threads = {comment.pk: comment for comment in comments if comment.parent_id == comment.pk}
     for thread in threads.values():
         thread.replies = []
@@ -120,3 +134,11 @@ def remove_comment(user: User, comment: MyXtdComment) -> list[RemovedComment]:
         each.save()
         removed.append(RemovedComment(each, flag, created))
     return removed
+
+
+@transaction.atomic
+def set_comment_reaction(user: User, comment: MyXtdComment, reaction: str | None) -> None:
+    """Set the user's reaction ("like" or "dislike") to a comment, replacing any previous one; None removes it."""
+    CommentFlag.objects.filter(comment=comment, user=user, flag__in=REACTION_FLAGS.values()).delete()
+    if reaction is not None:
+        CommentFlag.objects.create(comment=comment, user=user, flag=REACTION_FLAGS[reaction])

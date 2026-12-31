@@ -117,11 +117,13 @@ def test_v2_photo_comments_lists_threads_oldest_first() -> None:
             "display_name": author.profile.get_display_name,
             "profile_url": author.profile.get_profile_url,
         },
-        "reactions": {"likes": 2, "dislikes": 0},
+        "reactions": {"likes": 2, "dislikes": 0, "mine": None},
     }
     assert [(r["id"], r["reactions"], "replies" in r) for r in first_data["replies"]] == [
-        (reply.id, {"likes": 0, "dislikes": 1}, False)
+        (reply.id, {"likes": 0, "dislikes": 1, "mine": None}, False)
     ]
+    as_author = _client_for(author).get(_comments_url(photo)).json()["results"][0]
+    assert (as_author["reactions"]["mine"], as_author["replies"][0]["reactions"]["mine"]) == ("like", "dislike")
     assert imported_data["id"] == imported.id
     assert imported_data["author"] == {"id": None, "display_name": "Facebook user", "profile_url": None}
     assert imported_data["replies"] == []
@@ -202,3 +204,25 @@ def test_v2_delete_comment_removes_own_comment_with_replies() -> None:
     assert _client_for(author).patch(_comment_url(comment), {"text": "Back"}, format="json").status_code == 404
     photo.refresh_from_db()
     assert photo.comment_count == 0
+
+
+@pytest.mark.django_db
+def test_v2_comment_reaction_sets_replaces_and_removes_the_users_reaction() -> None:
+    user = _make_user("v2_comment_reactor")
+    other = _make_user("v2_comment_other_reactor")
+    comment = _make_comment(_make_photo(description="Commented"), other, "Nice")
+    CommentFlag.objects.create(comment=comment, user=other, flag=LIKEDIT_FLAG)
+    client = _client_for(user)
+    url = f"{_comment_url(comment)}reaction/"
+
+    liked = client.put(url, {"reaction": "like"}, format="json")
+    liked_again = client.put(url, {"reaction": "like"}, format="json")
+    disliked = client.put(url, {"reaction": "dislike"}, format="json")
+    removed = client.delete(url)
+
+    assert liked.json() == liked_again.json() == {"likes": 2, "dislikes": 0, "mine": "like"}
+    assert disliked.json() == {"likes": 1, "dislikes": 1, "mine": "dislike"}
+    assert removed.json() == {"likes": 1, "dislikes": 0, "mine": None}
+    assert client.put(url, {"reaction": "love"}, format="json").status_code == 400
+    assert APIClient().put(url, {"reaction": "like"}, format="json").status_code == 401
+    assert client.put("/api/v2/comments/0/reaction/", {"reaction": "like"}, format="json").status_code == 404

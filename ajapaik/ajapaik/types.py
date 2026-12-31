@@ -90,3 +90,23 @@ class GalleryPage:
     total: int
     album: Album | None
     rephotos_by: UserMini | None
+
+
+@dataclass(frozen=True)
+class AlbumListQuery:
+    """Front page album list filters. ``album_type`` is a key of ``album_service.ALBUM_LIST_TYPES`` or None for all."""
+
+    q: str = ""
+    album_type: str | None = None
+    page: int = 1
+    # None uses the default album page size.
+    page_size: int | None = None
+
+
+@dataclass(frozen=True)
+class AlbumPage:
+    albums: list[Album]
+    page: int
+    page_size: int
+    max_page: int
+    total: int
