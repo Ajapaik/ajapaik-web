@@ -1114,7 +1114,7 @@ class Photo(Model):
         img.close()
         self.perceptual_hash = phash(rotated_image)
         rotated_image.close()
-        self.rotated = rotation_degrees
+        self.rotated = (original_degrees + rotation_degrees) % 360
         self._generate_thumbnail_and_apply_action(400, "rotate", rotation_degrees)
         self._generate_thumbnail_and_apply_action(1024, "rotate", rotation_degrees)
 
