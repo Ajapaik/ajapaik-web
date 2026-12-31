@@ -21,7 +21,8 @@ import { responseData } from "../../core/api/request";
 export function useNextPhotoToGeotag(album: number | undefined, round: number) {
   return useQuery({
     queryKey: ["geotagging", "next-photo", { album, round }],
-    queryFn: ({ signal }) => responseData(geotaggingNextPhotoRetrieve({ query: { album }, signal })),
+    queryFn: ({ signal }) =>
+      responseData(geotaggingNextPhotoRetrieve({ query: { album }, signal })),
     staleTime: Infinity,
     gcTime: 0,
     refetchOnWindowFocus: false,
@@ -73,6 +74,8 @@ export function useSkipPhoto() {
 export function useDifficultyFeedback(photoId: number) {
   return useMutation({
     mutationFn: (level: DifficultyFeedbackRequestLevelEnum) =>
-      responseData(photosDifficultyFeedbackCreate({ path: { photo_id: photoId }, body: { level } })),
+      responseData(
+        photosDifficultyFeedbackCreate({ path: { photo_id: photoId }, body: { level } }),
+      ),
   });
 }

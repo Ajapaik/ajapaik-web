@@ -8,6 +8,8 @@ import { clusterMarkerIcon, photoMarkerIcon } from "./markerIcons";
 type ClusteredMarkersProps = {
   points: readonly MapPoint[];
   onPointClick: (point: MapPoint) => void;
+  /** The id of a point to show bigger and on top of the others. */
+  highlightedId?: number | null;
 };
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -29,7 +31,7 @@ function visibleArea(map: LeafletMap): { boundingBox: BoundingBox; zoom: number 
  * Photo markers, grouped into numbered clusters where they are close together.
  * Clicking a cluster zooms in until it splits up.
  */
-export function ClusteredMarkers({ points, onPointClick }: ClusteredMarkersProps) {
+export function ClusteredMarkers({ points, onPointClick, highlightedId }: ClusteredMarkersProps) {
   const map = useMap();
   const index = useMemo(() => createClusterIndex(points), [points]);
   const [area, setArea] = useState(() => visibleArea(map));
@@ -54,7 +56,8 @@ export function ClusteredMarkers({ points, onPointClick }: ClusteredMarkersProps
       <Marker
         key={`photo-${cluster.point.id}`}
         position={[cluster.point.lat, cluster.point.lon]}
-        icon={photoMarkerIcon(cluster.point.azimuth)}
+        icon={photoMarkerIcon(cluster.point.azimuth, cluster.point.id === highlightedId)}
+        zIndexOffset={cluster.point.id === highlightedId ? 1000 : 0}
         title={cluster.point.title}
         eventHandlers={{ click: () => onPointClick(cluster.point) }}
       />

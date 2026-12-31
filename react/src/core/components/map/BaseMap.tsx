@@ -1,6 +1,6 @@
 import type { LatLngTuple } from "leaflet";
 import type { ReactNode } from "react";
-import { MapContainer, TileLayer } from "react-leaflet";
+import { MapContainer, TileLayer, ZoomControl } from "react-leaflet";
 
 export type MapView = { center: LatLngTuple; zoom: number };
 
@@ -15,10 +15,21 @@ type BaseMapProps = {
   className?: string;
 };
 
-/** A Leaflet map with OpenStreetMap tiles. `view` is only the initial view. */
-export function BaseMap({ view, children, className = "h-100 w-100" }: BaseMapProps) {
+/**
+ * A Leaflet map with OpenStreetMap tiles and zoom buttons on the right, leaving the left side for
+ * panels. `view` is only the initial view. The map is its own stacking context (`z-0`), so
+ * elements positioned over it only need `z-1`.
+ */
+export function BaseMap({ view, children, className = "h-100 w-100 z-0" }: BaseMapProps) {
   return (
-    <MapContainer center={view.center} zoom={view.zoom} maxZoom={MAX_ZOOM} className={className}>
+    <MapContainer
+      center={view.center}
+      zoom={view.zoom}
+      maxZoom={MAX_ZOOM}
+      zoomControl={false}
+      className={className}
+    >
+      <ZoomControl position="topright" />
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         maxZoom={MAX_ZOOM}

@@ -1,3 +1,4 @@
+import "leaflet/dist/leaflet.css";
 import "./app/theme.scss";
 import "./app/global.css";
 

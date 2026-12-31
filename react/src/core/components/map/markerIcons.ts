@@ -3,29 +3,43 @@ import { divIcon, type DivIcon } from "leaflet";
 import { locationOnIcon, navigationIcon } from "../../icons/material";
 import iconStyles from "../Icon.module.css";
 
-// Leaflet renders marker icons as HTML strings, so these use Bootstrap classes and the Icon mask.
-function maskedIcon(src: string, size: number, className: string, rotation = 0): string {
-  const style = `--icon-url:url('${src}');width:${size}px;height:${size}px;transform:rotate(${rotation}deg)`;
-  return `<span class="${iconStyles.icon} ${className}" style="${style}"></span>`;
+// The Icon component's mask as a DOM element, which Leaflet's divIcon takes. Setting the URL as a
+// style property avoids quoting it in HTML; Vite inlines small SVGs as data URLs with quotes.
+function maskedIcon(src: string, size: number, className: string, rotation = 0): HTMLElement {
+  const icon = document.createElement("span");
+  icon.className = `${iconStyles.icon} ${className}`;
+  icon.style.setProperty("--icon-url", `url("${src}")`);
+  icon.style.width = `${size}px`;
+  icon.style.height = `${size}px`;
+  if (rotation) {
+    icon.style.transform = `rotate(${rotation}deg)`;
+  }
+  return icon;
 }
 
-const PHOTO_DOT_SIZE = 16;
-const ARROW_SIZE = 28;
+const MARKER_SIZE = 28;
+const HIGHLIGHTED_MARKER_SIZE = 42;
 const PIN_SIZE = 40;
 
-/** A photo marker: an arrow in the view direction, or a dot when the direction is unknown. */
-export function photoMarkerIcon(azimuth: number | null): DivIcon {
+/**
+ * A photo marker, as on the legacy map: an arrow in the view direction, or a location pin when the
+ * direction is unknown. The highlighted photo's marker is bigger and orange.
+ */
+export function photoMarkerIcon(azimuth: number | null, highlighted = false): DivIcon {
+  const size = highlighted ? HIGHLIGHTED_MARKER_SIZE : MARKER_SIZE;
+  const color = highlighted ? "text-primary" : "text-dark";
   if (azimuth === null) {
     return divIcon({
       className: "",
-      html: `<span class="d-block rounded-circle bg-primary border border-2 border-white shadow" style="width:${PHOTO_DOT_SIZE}px;height:${PHOTO_DOT_SIZE}px"></span>`,
-      iconSize: [PHOTO_DOT_SIZE, PHOTO_DOT_SIZE],
+      html: maskedIcon(locationOnIcon, size, color),
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size - 2],
     });
   }
   return divIcon({
     className: "",
-    html: maskedIcon(navigationIcon, ARROW_SIZE, "text-primary", azimuth),
-    iconSize: [ARROW_SIZE, ARROW_SIZE],
+    html: maskedIcon(navigationIcon, size, color, azimuth),
+    iconSize: [size, size],
   });
 }
 

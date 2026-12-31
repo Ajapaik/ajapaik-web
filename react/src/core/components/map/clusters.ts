@@ -34,7 +34,13 @@ export function createClusterIndex(points: readonly MapPoint[]) {
         const { properties } = feature;
         if ("cluster" in properties && properties.cluster) {
           const [lon = 0, lat = 0] = feature.geometry.coordinates;
-          return { kind: "cluster", id: properties.cluster_id, lat, lon, count: properties.point_count };
+          return {
+            kind: "cluster",
+            id: properties.cluster_id,
+            lat,
+            lon,
+            count: properties.point_count,
+          };
         }
         return { kind: "point", point: properties.point };
       });

@@ -26,13 +26,14 @@ function LocationIcon({ location }: { location: Location }) {
 }
 
 /** A photo tile for a `JustifiedGallery`: the photo with its text over it, like the legacy gallery. */
-export function PhotoCard({ photo }: { photo: GalleryPhoto }) {
+export function PhotoCard({ photo, onClick }: { photo: GalleryPhoto; onClick?: () => void }) {
   const { search } = useLocation();
   const text = photo.work.display_text ?? "";
   const rephotos = photo.stats.rephoto_count;
   return (
     <Link
       to={{ pathname: String(photo.id), search }}
+      onClick={onClick}
       className="d-block h-100 bg-dark text-white text-decoration-none"
     >
       <IiifImage

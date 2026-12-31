@@ -15,6 +15,11 @@ if (!HTMLDialogElement.prototype.showModal) {
   };
 }
 
+// jsdom does not lay out or scroll.
+if (!Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = function scrollIntoView() {};
+}
+
 configureApiClient();
 
 afterEach(() => {

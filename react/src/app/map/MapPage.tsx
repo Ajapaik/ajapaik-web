@@ -6,7 +6,6 @@ import { Link, Outlet, useLocation, useNavigate, useSearchParams } from "react-r
 import { BaseMap, DEFAULT_MAP_VIEW, type MapView } from "../../core/components/map/BaseMap";
 import { ClusteredMarkers } from "../../core/components/map/ClusteredMarkers";
 import type { MapPoint } from "../../core/components/map/clusters";
-import { JustifiedGallery } from "../../core/components/JustifiedGallery";
 import { QueryStatus } from "../../core/components/QueryStatus";
 import { readPositiveInt, withParams } from "../../core/searchParams";
 import { PhotoCard } from "../gallery/PhotoCard";
@@ -16,6 +15,7 @@ import { useMapPhotos, type MapBounds } from "./queries";
 // More photos would make the list slow; zooming in shows the rest.
 const LIST_LIMIT = 200;
 const MAX_LAT = 85;
+const listItemId = (photoId: number) => `map-photo-${photoId}`;
 const MIN_LAT = -85.05115;
 
 function readMapView(params: URLSearchParams): MapView {
@@ -32,19 +32,24 @@ function readMapView(params: URLSearchParams): MapView {
   if (!hasCenter) {
     return DEFAULT_MAP_VIEW;
   }
-  return { center: [lat, lon], zoom: Number.isInteger(zoom) && zoom >= 0 && zoom <= 19 ? zoom : 15 };
+  return {
+    center: [lat, lon],
+    zoom: Number.isInteger(zoom) && zoom >= 0 && zoom <= 19 ? zoom : 15,
+  };
 }
 
-const round = (value: number) => Math.round(value * 1e5) / 1e5;
+// Rounded outwards to about a metre, so the area never shrinks and repeated moves share a cache key.
+const roundDown = (value: number) => Math.floor(value * 1e5) / 1e5;
+const roundUp = (value: number) => Math.ceil(value * 1e5) / 1e5;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 function boundsOf(map: LeafletMap): MapBounds {
   const bounds = map.getBounds();
   return {
-    sw_lat: round(clamp(bounds.getSouth(), MIN_LAT, MAX_LAT)),
-    sw_lon: round(clamp(bounds.getWest(), -180, 180)),
-    ne_lat: round(clamp(bounds.getNorth(), MIN_LAT, MAX_LAT)),
-    ne_lon: round(clamp(bounds.getEast(), -180, 180)),
+    sw_lat: clamp(roundDown(bounds.getSouth()), MIN_LAT, MAX_LAT),
+    sw_lon: clamp(roundDown(bounds.getWest()), -180, 180),
+    ne_lat: clamp(roundUp(bounds.getNorth()), MIN_LAT, MAX_LAT),
+    ne_lon: clamp(roundUp(bounds.getEast()), -180, 180),
   };
 }
 
@@ -56,7 +61,7 @@ function MapMoveTracker({ onMove }: { onMove: (map: LeafletMap) => void }) {
   return null;
 }
 
-/** Geotagged photos on a map, clustered where they are close, and listed next to it. */
+/** Geotagged photos on a map, clustered where they are close, and listed in a closable panel over it. */
 export function MapPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { search } = useLocation();
@@ -64,6 +69,8 @@ export function MapPage() {
   const album = readPositiveInt(searchParams, "album");
   const [initialView] = useState(() => readMapView(searchParams));
   const [bounds, setBounds] = useState<MapBounds | null>(null);
+  const [isPanelOpen, setIsPanelOpen] = useState(true);
+  const [highlightedId, setHighlightedId] = useState<number | null>(null);
   const { data, isPending, error, refetch } = useMapPhotos(bounds, album);
 
   const points = useMemo<MapPoint[]>(
@@ -91,53 +98,99 @@ export function MapPage() {
     );
   }
 
-  const listed = data?.results.slice(0, LIST_LIMIT) ?? [];
+  // A marker click highlights its photo in the list, scrolls to it and opens it, as on the legacy map.
+  function showPhoto(photoId: number) {
+    setHighlightedId(photoId);
+    setIsPanelOpen(true);
+    void navigate({ pathname: String(photoId), search });
+  }
+
+  useEffect(() => {
+    if (highlightedId !== null && isPanelOpen) {
+      document
+        .getElementById(listItemId(highlightedId))
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+  }, [highlightedId, isPanelOpen]);
+
+  const results = data?.results ?? [];
+  const listed = results.slice(0, LIST_LIMIT);
+  const highlighted = results.find((photo) => photo.id === highlightedId);
+  if (highlighted && !listed.includes(highlighted)) {
+    listed.push(highlighted);
+  }
   const total = data?.pagination.total ?? 0;
 
   return (
     <>
       <h1 className="visually-hidden">Map</h1>
-      <div className="row g-1">
-        <div className="col-lg-8">
-          <div className={styles.map}>
-            <BaseMap view={initialView}>
-              <MapMoveTracker onMove={handleMove} />
-              <ClusteredMarkers
-                points={points}
-                onPointClick={(point) => void navigate({ pathname: String(point.id), search })}
+      <div className={`position-relative ${styles.map}`}>
+        <BaseMap view={initialView}>
+          <MapMoveTracker onMove={handleMove} />
+          <ClusteredMarkers
+            points={points}
+            highlightedId={highlightedId}
+            onPointClick={(point) => showPhoto(point.id)}
+          />
+        </BaseMap>
+        {isPanelOpen ? (
+          <section
+            className={`position-absolute top-0 start-0 h-100 z-1 overflow-auto bg-black bg-opacity-50 text-white p-1 ${styles.panel}`}
+            aria-label="Photos on the map"
+          >
+            <div className="d-flex align-items-start gap-2 p-1">
+              <div className="flex-grow-1">
+                <h2 className="h6 mb-0">
+                  {total === 1 ? "1 photo in this area" : `${total} photos in this area`}
+                </h2>
+                {total > listed.length && (
+                  <p className="small mb-0">Showing {listed.length}; zoom in to see the others.</p>
+                )}
+                {album !== undefined && (
+                  <Link
+                    to={{ search: withParams(searchParams, { album: undefined }).toString() }}
+                    replace
+                    className="small link-light"
+                  >
+                    Show all albums
+                  </Link>
+                )}
+              </div>
+              <button
+                type="button"
+                className="btn-close btn-close-white"
+                aria-label="Hide photos"
+                onClick={() => setIsPanelOpen(false)}
               />
-            </BaseMap>
-          </div>
-        </div>
-        <section className={`col-lg-4 overflow-auto ${styles.panel}`} aria-label="Photos on the map">
-          <div className="d-flex flex-wrap align-items-baseline justify-content-between gap-2 px-1 py-2">
-            <h2 className="h6 mb-0">
-              {total === 1 ? "1 photo in this area" : `${total} photos in this area`}
-            </h2>
-            {album !== undefined && (
-              <Link
-                to={{ search: withParams(searchParams, { album: undefined }).toString() }}
-                replace
-              >
-                Show all albums
-              </Link>
-            )}
-          </div>
-          {total > listed.length && (
-            <p className="small text-body-secondary px-1">
-              Showing {listed.length}; zoom in to see the others.
-            </p>
-          )}
-          <QueryStatus isPending={isPending} error={error} onRetry={() => void refetch()}>
-            <JustifiedGallery
-              items={listed}
-              getKey={(photo) => photo.id}
-              getAspectRatio={(photo) => photo.media.aspect_ratio}
-              renderItem={(photo) => <PhotoCard photo={photo} />}
-              rowHeight={120}
-            />
-          </QueryStatus>
-        </section>
+            </div>
+            <QueryStatus isPending={isPending} error={error} onRetry={() => void refetch()}>
+              <ul className="list-unstyled d-flex flex-column gap-1 mb-0">
+                {listed.map((photo) => (
+                  <li
+                    key={photo.id}
+                    id={listItemId(photo.id)}
+                    className={
+                      photo.id === highlightedId
+                        ? "position-relative border border-3 border-primary"
+                        : "position-relative"
+                    }
+                    aria-current={photo.id === highlightedId || undefined}
+                  >
+                    <PhotoCard photo={photo} onClick={() => setHighlightedId(photo.id)} />
+                  </li>
+                ))}
+              </ul>
+            </QueryStatus>
+          </section>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-dark position-absolute top-0 start-0 z-1 m-2 opacity-75"
+            onClick={() => setIsPanelOpen(true)}
+          >
+            Show photos
+          </button>
+        )}
       </div>
       <Outlet />
     </>

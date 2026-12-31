@@ -30,6 +30,8 @@ export function GalleryPage() {
           >
             Show all photos
           </Link>
+          <Link to={`/map?album=${album}`}>Show on map</Link>
+          <Link to={`/geotag?album=${album}`}>Geotag</Link>
         </div>
       )}
       <QueryStatus isPending={isPending} error={error} onRetry={() => void refetch()}>
