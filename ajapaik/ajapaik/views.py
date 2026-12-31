@@ -8,7 +8,6 @@ from xml.etree import ElementTree as ET
 from django.conf import settings
 from django.contrib.gis.geos import Point
 from django.contrib.gis.measure import D
-from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import F, Max, Min, Q
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
@@ -67,7 +66,7 @@ from ajapaik.ajapaik.serializers import (
 )
 from ajapaik.ajapaik.stats_sql import AlbumStats
 from ajapaik.ajapaik.user_middleware import is_bot_request
-from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
+from ajapaik.ajapaik.statistics_service import get_general_statistics
 from ajapaik.ajapaik_geotags.services import (
     choose_next_photo_to_geotag,
     get_photos_to_geotag,
@@ -189,56 +188,18 @@ def image_full(request, photo_id=None, pseudo_slug=None):
 
 
 def get_general_info_modal_content(request):
-    cached_data = cache.get("general_info_modal_cache", None)
-
-    if cached_data is None:
-        photo_qs = Photo.objects.filter(rephoto_of__isnull=True)
-        rephoto_qs = Photo.objects.filter(rephoto_of__isnull=False)
-        geotags_qs = GeoTag.objects.filter()
-        person_annotation_qs = FaceRecognitionRectangle.objects.filter(deleted=None)
-        person_annotation_with_person_album_qs = person_annotation_qs.exclude(
-            subject_consensus=None
-        )
-        person_annotation_with_subject_data_qs = person_annotation_qs.exclude(
-            Q(gender=None) & Q(age=None)
-        )
-        cached_data = {
-            "photos_count": photo_qs.count(),
-            "contributing_users_count": geotags_qs.distinct("user").count(),
-            "photos_geotagged_count": photo_qs.filter(
-                lat__isnull=False, lon__isnull=False
-            ).count(),
-            "rephotos_count": rephoto_qs.count(),
-            "rephotographing_users_count": rephoto_qs.order_by("user")
-            .distinct("user")
-            .count(),
-            "photos_with_rephotos_count": rephoto_qs.order_by("rephoto_of_id")
-            .distinct("rephoto_of_id")
-            .count(),
-            "person_annotation_count": person_annotation_qs.count(),
-            "person_annotation_count_with_person_album": person_annotation_with_person_album_qs.count(),
-            "person_annotation_count_with_subject_data": person_annotation_with_subject_data_qs.count(),
-        }
-        cache.set(
-            "general_info_modal_cache",
-            cached_data,
-            settings.GENERAL_INFO_MODAL_CACHE_TTL,
-        )
+    stats = get_general_statistics()
     context = {
         "user": request.user,
-        "total_photo_count": cached_data["photos_count"],
-        "contributing_users": cached_data["contributing_users_count"],
-        "total_photos_tagged": cached_data["photos_geotagged_count"],
-        "rephoto_count": cached_data["rephotos_count"],
-        "rephotographing_users": cached_data["rephotographing_users_count"],
-        "rephotographed_photo_count": cached_data["photos_with_rephotos_count"],
-        "person_annotation_count": cached_data["person_annotation_count"],
-        "person_annotation_count_with_person_album": cached_data[
-            "person_annotation_count_with_person_album"
-        ],
-        "person_annotation_count_with_subject_data": cached_data[
-            "person_annotation_count_with_subject_data"
-        ],
+        "total_photo_count": stats.photos_count,
+        "contributing_users": stats.contributing_users_count,
+        "total_photos_tagged": stats.photos_geotagged_count,
+        "rephoto_count": stats.rephotos_count,
+        "rephotographing_users": stats.rephotographing_users_count,
+        "rephotographed_photo_count": stats.photos_with_rephotos_count,
+        "person_annotation_count": stats.person_annotation_count,
+        "person_annotation_count_with_person_album": stats.person_annotation_count_with_person_album,
+        "person_annotation_count_with_subject_data": stats.person_annotation_count_with_subject_data,
     }
 
     return render(request, "info/_general_info_modal_content.html", context)

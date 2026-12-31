@@ -60,6 +60,7 @@ from ajapaik.ajapaik.api_v2.similar_photos.views import (
     PhotoSimilarityReviewView,
     PhotoSimilarPhotoListView,
 )
+from ajapaik.ajapaik.api_v2.statistics.views import GeneralStatisticsView
 from ajapaik.ajapaik.api_v2.users.views import UserProfileView
 from ajapaik.ajapaik.api_v2.videos.views import VideoDetailView, VideoStillView
 from ajapaik.ajapaik.api_v2.transcriptions.views import PhotoTranscriptionListView, TranscriptionConfirmationView
@@ -109,6 +110,7 @@ urlpatterns = [
     path("csv-imports/", CsvImportView.as_view(), name="csv_import"),
     path("photos/", GalleryView.as_view(), name="gallery"),
     path("map/photos/", MapPhotoListView.as_view(), name="map_photos"),
+    path("statistics/", GeneralStatisticsView.as_view(), name="statistics"),
     path("albums/", AlbumListView.as_view(), name="albums"),
     path("albums/<int:album_id>/", AlbumDetailView.as_view(), name="album_detail"),
     path("album-photo-additions/", AlbumPhotoAdditionView.as_view(), name="album_photo_additions"),

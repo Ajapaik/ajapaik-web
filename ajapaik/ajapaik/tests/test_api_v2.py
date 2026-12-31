@@ -319,6 +319,7 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
         "/api/v2/csv-imports/",
         "/api/v2/photos/",
         "/api/v2/map/photos/",
+        "/api/v2/statistics/",
         "/api/v2/photos/{photo_id}/",
         "/api/v2/photos/{photo_id}/like/",
         "/api/v2/photos/{photo_id}/rephotos/",

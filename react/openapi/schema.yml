@@ -2311,6 +2311,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/NextSimilarPhotoPair'
           description: ''
+  /api/v2/statistics/:
+    get:
+      operationId: statistics_retrieve
+      description: |-
+        Shared configuration for every /api/v2/ view.
+
+        - Session authentication with CSRF enforced (unlike the CSRF-exempt v1 API).
+        - Registered users only unless a view overrides ``permission_classes``.
+        - 401 when the user must log in, 403 when a logged-in user is not allowed.
+        - JSON responses only, including errors; no HTML browsable API.
+        - DRF's standard error format, without the v1 ``"error": 7`` field.
+      tags:
+      - statistics
+      security:
+      - cookieAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GeneralStatistics'
+          description: ''
   /api/v2/transcriptions/{transcription_id}/confirmations/:
     post:
       operationId: transcriptions_confirmations_create
@@ -3859,6 +3882,46 @@ components:
       - dating
       - display_text
       - location
+    GeneralStatistics:
+      type: object
+      properties:
+        photos_count:
+          type: integer
+          readOnly: true
+        contributing_users_count:
+          type: integer
+          readOnly: true
+        photos_geotagged_count:
+          type: integer
+          readOnly: true
+        rephotos_count:
+          type: integer
+          readOnly: true
+        rephotographing_users_count:
+          type: integer
+          readOnly: true
+        photos_with_rephotos_count:
+          type: integer
+          readOnly: true
+        person_annotation_count:
+          type: integer
+          readOnly: true
+        person_annotation_count_with_person_album:
+          type: integer
+          readOnly: true
+        person_annotation_count_with_subject_data:
+          type: integer
+          readOnly: true
+      required:
+      - contributing_users_count
+      - person_annotation_count
+      - person_annotation_count_with_person_album
+      - person_annotation_count_with_subject_data
+      - photos_count
+      - photos_geotagged_count
+      - photos_with_rephotos_count
+      - rephotographing_users_count
+      - rephotos_count
     Geotag:
       type: object
       properties:

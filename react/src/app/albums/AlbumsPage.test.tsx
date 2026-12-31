@@ -29,17 +29,13 @@ it("lists albums linking to their photos and searches them", async () => {
   expect(requests.at(-1)?.searchParams.get("q")).toBe("narva");
 });
 
-// jsdom has no matchMedia; without it the app assumes a touch screen.
+// jsdom's matchMedia treats the screen as a hover device; this decides it for one test.
 function stubCanHover(canHover: boolean) {
-  const matchMedia = (query: string) => ({
-    matches: canHover,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  });
-  Object.defineProperty(window, "matchMedia", { value: matchMedia, configurable: true });
+  const original = window.matchMedia;
+  window.matchMedia = (query: string) =>
+    Object.defineProperty(original(query), "matches", { value: canHover });
   onTestFinished(() => {
-    Reflect.deleteProperty(window, "matchMedia");
+    window.matchMedia = original;
   });
 }
 

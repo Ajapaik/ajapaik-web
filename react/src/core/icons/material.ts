@@ -6,6 +6,7 @@ export { default as chevronLeftIcon } from "@material-symbols/svg-400/outlined/c
 export { default as chevronRightIcon } from "@material-symbols/svg-400/outlined/chevron_right-fill.svg";
 export { default as commentIcon } from "@material-symbols/svg-400/outlined/comment-fill.svg";
 export { default as imageIcon } from "@material-symbols/svg-400/outlined/image-fill.svg";
+export { default as infoIcon } from "@material-symbols/svg-400/outlined/info-fill.svg";
 export { default as locationOffIcon } from "@material-symbols/svg-400/outlined/location_off-fill.svg";
 export { default as locationOnIcon } from "@material-symbols/svg-400/outlined/location_on-fill.svg";
 export { default as logoutIcon } from "@material-symbols/svg-400/outlined/logout-fill.svg";

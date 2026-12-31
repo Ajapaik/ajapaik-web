@@ -596,6 +596,18 @@ export type GalleryPhotoWork = {
     location: Location;
 };
 
+export type GeneralStatistics = {
+    readonly photos_count: number;
+    readonly contributing_users_count: number;
+    readonly photos_geotagged_count: number;
+    readonly rephotos_count: number;
+    readonly rephotographing_users_count: number;
+    readonly photos_with_rephotos_count: number;
+    readonly person_annotation_count: number;
+    readonly person_annotation_count_with_person_album: number;
+    readonly person_annotation_count_with_subject_data: number;
+};
+
 export type Geotag = {
     readonly id: number;
     readonly created_at: string;
@@ -3132,6 +3144,19 @@ export type SimilarPhotoPairsNextRetrieveResponses = {
 };
 
 export type SimilarPhotoPairsNextRetrieveResponse = SimilarPhotoPairsNextRetrieveResponses[keyof SimilarPhotoPairsNextRetrieveResponses];
+
+export type StatisticsRetrieveData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v2/statistics/';
+};
+
+export type StatisticsRetrieveResponses = {
+    200: GeneralStatistics;
+};
+
+export type StatisticsRetrieveResponse = StatisticsRetrieveResponses[keyof StatisticsRetrieveResponses];
 
 export type TranscriptionsConfirmationsCreateData = {
     body?: never;
