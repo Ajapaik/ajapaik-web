@@ -52,7 +52,6 @@ from ajapaik.ajapaik.models import (
     MuisCollection,
     Photo,
     PhotoLike,
-    Points,
 )
 from ajapaik.ajapaik.photo_selection_service import get_selected_photo_ids, save_selected_photo_ids
 from ajapaik.ajapaik.serializers import (
@@ -75,7 +74,7 @@ from ajapaik.utils import (
     last_modified,
 )
 
-from .album_service import get_frontpage_albums
+from .album_service import add_photos_to_albums, get_frontpage_albums
 from .gallery_service import get_filtered_data_for_gallery
 from .photo_service import LIKE_LEVEL, LOVE_LEVEL, get_photo_liker_count, set_photo_like
 from .utils import get_pagination_parameters, is_ajax
@@ -668,48 +667,13 @@ def upload_photo_selection(request):
         if not albums.exists():
             context["error"] = _("Cannot upload to these albums")
 
-        album_photos = []
-        points = []
-        for a in albums:
-            for pid in photo_ids:
-                try:
-                    p = Photo.objects.get(pk=pid)
-                    existing_link = AlbumPhoto.objects.filter(
-                        album=a, photo_id=pid
-                    ).first()
-                    if not existing_link:
-                        album_photos.append(
-                            AlbumPhoto(
-                                photo=p,
-                                album=a,
-                                profile=profile,
-                                type=AlbumPhoto.RECURATED,
-                            )
-                        )
-                        points.append(
-                            Points(
-                                user=profile,
-                                action=Points.PHOTO_RECURATION,
-                                photo_id=pid,
-                                points=30,
-                                album=a,
-                                created=timezone.now(),
-                            )
-                        )
-                except:  # noqa
-                    pass
-                if a.cover_photo is None and p is not None:
-                    a.cover_photo = p
-
-        AlbumPhoto.objects.bulk_create(album_photos)
-        Points.objects.bulk_create(points)
-
-        for a in albums:
-            a.set_calculated_fields()
-            a.light_save()
-
-        profile.set_calculated_fields()
-        profile.save()
+        valid_photo_ids = []
+        for pid in photo_ids:
+            try:
+                valid_photo_ids.append(int(pid))
+            except (ValueError, TypeError):
+                continue
+        add_photos_to_albums(profile, list(albums), valid_photo_ids)
         context["message"] = _("Recuration successful")
 
         if len(photo_ids) == 1:

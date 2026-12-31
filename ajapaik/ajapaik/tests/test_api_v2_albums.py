@@ -3,11 +3,14 @@ from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
+from django.contrib.auth.models import User
+from django.contrib.gis.geos import Point
 from django.test import RequestFactory
+from django.utils.crypto import get_random_string
 from rest_framework.test import APIClient
 
 from ajapaik.ajapaik import views as ajapaik_views
-from ajapaik.ajapaik.models import Album, Photo
+from ajapaik.ajapaik.models import Album, AlbumPhoto, GeoTag, Photo
 
 ALBUMS_URL = "/api/v2/albums/"
 
@@ -162,3 +165,99 @@ def test_v2_albums_filters_by_type_search_and_page(albums: dict[str, Album]) -> 
     assert empty == {"results": [], "pagination": {"page": 1, "page_size": 50, "max_page": 0, "total": 0}}
     invalid = client.get(ALBUMS_URL, {"type": "auto", "page_size": 201, "page": 0})
     assert (invalid.status_code, set(invalid.json())) == (400, {"type", "page_size", "page"})
+
+
+def _make_user(username: str) -> User:
+    return User.objects.create_user(
+        username=username, email=f"{username}@example.com", password=get_random_string(16)
+    )
+
+
+@pytest.mark.django_db
+def test_v2_album_detail_shows_info_stats_curators_and_viewer_contributions() -> None:
+    curator, viewer, other = _make_user("album_curator"), _make_user("album_viewer"), _make_user("album_other")
+    album = _make_album(
+        "Tartu", Album.CURATED, description="Old town", lat=58.38, lon=26.72,
+        geography=Point(26.72, 58.38, srid=4326), photo_count_with_subalbums=2, similar_photo_count_with_subalbums=1,
+    )
+    subalbum = _make_album("Tartu streets", Album.CURATED, subalbum_of=album)
+    nearby = _make_album("Emajogi", Album.CURATED, lat=58.381, lon=26.73, geography=Point(26.73, 58.381, srid=4326))
+    _make_album("Hidden", Album.CURATED, is_public=False, lat=58.38, lon=26.72, geography=Point(26.72, 58.38, srid=4326))
+    hall, street = _make_photo(description="Hall"), _make_photo(description="Street")
+    AlbumPhoto.objects.create(album=album, photo=hall, profile=curator.profile, type=AlbumPhoto.CURATED)
+    AlbumPhoto.objects.create(album=subalbum, photo=street, profile=curator.profile, type=AlbumPhoto.CURATED)
+    for user, photo in ((viewer, hall), (other, hall), (other, street)):
+        GeoTag.objects.create(photo=photo, user=user.profile, lat=58.38, lon=26.72, trustworthiness=0.5)
+    _make_photo(rephoto_of=hall, user=viewer.profile)
+    _make_photo(rephoto_of=street, user=other.profile)
+    client = APIClient()
+    client.force_login(viewer)
+
+    data = client.get(f"{ALBUMS_URL}{album.id}/").json()
+
+    assert {key: data[key] for key in ("id", "name", "description", "type", "location")} == {
+        "id": album.id, "name": "Tartu", "description": "Old town", "type": "curated",
+        "location": {"lat": 58.38, "lon": 26.72},
+    }
+    assert [curator_link["id"] for curator_link in data["curators"]] == [curator.id]
+    assert data["stats"] == {
+        "photos": 2, "geotagged_photos": 0, "rephotos": 0, "comments": 0, "geotaggers": 2,
+        "rephotographers": 2, "rephotographed_photos": 2, "similar_photos": 1, "confirmed_similar_photos": 0,
+    }
+    assert data["nearby_albums"] == [{"id": nearby.id, "name": "Emajogi"}]
+    assert data["viewer"] == {"geotagged_photos": 1, "rephotos": 1, "rephotographed_photos": 1}
+
+    anonymous = APIClient().get(f"{ALBUMS_URL}{album.id}/").json()
+    assert anonymous["viewer"] is None
+    assert anonymous["stats"]["rephotographers"] == 2
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("viewer", "can_see"),
+    [("owner", True), ("staff", True), ("superuser", True), ("other", False), ("anonymous", False)],
+)
+def test_v2_private_albums_are_shown_only_to_their_owner_and_staff(viewer: str, can_see: bool) -> None:
+    owner = _make_user("private_album_owner")
+    album = _make_album("Family", Album.CURATED, is_public=False, profile=owner.profile)
+    photo = _make_photo(description="Grandma", lat=58.38, lon=26.72)
+    AlbumPhoto.objects.create(album=album, photo=photo, profile=owner.profile, type=AlbumPhoto.CURATED)
+    users = {
+        "owner": owner,
+        "staff": User.objects.create_user("album_staff", "staff@example.com", get_random_string(16), is_staff=True),
+        "superuser": User.objects.create_superuser("album_admin", "admin@example.com", get_random_string(16)),
+        "other": _make_user("private_album_other"),
+    }
+    client = APIClient()
+    if viewer in users:
+        client.force_login(users[viewer])
+    area = {"sw_lat": 58.3, "sw_lon": 26.6, "ne_lat": 58.4, "ne_lon": 26.8}
+
+    detail = client.get(f"{ALBUMS_URL}{album.id}/")
+    gallery = client.get("/api/v2/photos/", {"album": album.id})
+    photo_map = client.get("/api/v2/map/photos/", {**area, "album": album.id})
+
+    if can_see:
+        assert detail.status_code == 200
+        assert [result["id"] for result in gallery.json()["results"]] == [photo.id]
+        assert [result["id"] for result in photo_map.json()["results"]] == [photo.id]
+    else:
+        assert detail.status_code == 404
+        unknown_album = client.get("/api/v2/photos/", {"album": 999999}).json()["album"]
+        for response in (gallery, photo_map):
+            assert response.status_code == 400
+            assert response.json()["album"] == [unknown_album[0].replace("999999", str(album.id))]
+
+
+@pytest.mark.django_db
+def test_v2_album_detail_is_only_for_curated_collection_and_person_albums() -> None:
+    auto_album = _make_album("Import", Album.AUTO)
+    person = _make_album("Jaan Tonisson", Album.PERSON)
+
+    assert APIClient().get(f"{ALBUMS_URL}{auto_album.id}/").status_code == 404
+    assert APIClient().get(f"{ALBUMS_URL}999999/").status_code == 404
+    response = APIClient().get(f"{ALBUMS_URL}{person.id}/")
+    assert response.status_code == 200
+    assert response.json()["location"] is None
+    assert response.json()["curators"] == []
+

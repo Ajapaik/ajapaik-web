@@ -50,10 +50,10 @@ class GalleryView(V2APIMixin, APIView):
         responses=GalleryPageSerializer,
     )
     def get(self, request: Request) -> Response:
-        serializer = GalleryQuerySerializer(data=request.query_params)
+        profile = request.user.profile if _is_registered_user(request.user) else None
+        serializer = GalleryQuerySerializer(data=request.query_params, context={"profile": profile})
         serializer.is_valid(raise_exception=True)
         query = serializer.to_query()
-        profile = request.user.profile if _is_registered_user(request.user) else None
         if query.liked_only and profile is None:
             raise NotAuthenticated
         context = {"selected_photo_ids": get_selected_photo_ids(request.session) if profile else set()}

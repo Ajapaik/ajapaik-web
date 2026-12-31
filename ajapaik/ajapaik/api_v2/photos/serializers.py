@@ -3,6 +3,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from ajapaik.ajapaik.album_service import visible_albums
 from ajapaik.ajapaik.gallery_service import (
     GALLERY_MAX_PAGE_SIZE,
     GALLERY_ORIENTATIONS,
@@ -336,7 +337,10 @@ class NewRephotoSerializer(serializers.Serializer):
 
 
 class PhotoFilterQuerySerializer(serializers.Serializer):
-    """Filters and sorting shared by the gallery and the map; all optional."""
+    """Filters and sorting shared by the gallery and the map; all optional.
+
+    The context holds ``profile``, the registered viewer or None, to check that the viewer may see ``album``.
+    """
 
     q = serializers.CharField(max_length=255, required=False, default="")
     album = serializers.PrimaryKeyRelatedField(queryset=Album.objects.all(), required=False, default=None)
@@ -359,6 +363,14 @@ class PhotoFilterQuerySerializer(serializers.Serializer):
     high_quality = serializers.BooleanField(required=False, default=False)
     date_from = serializers.DateField(required=False, default=None)
     date_to = serializers.DateField(required=False, default=None)
+
+    def validate_album(self, album: Album | None) -> Album | None:
+        profile = self.context.get("profile")
+        if album is not None and not Album.objects.filter(visible_albums(profile), pk=album.pk).exists():
+            # The same error as for an unknown id, so private albums do not reveal that they exist.
+            field = self.fields["album"]
+            raise serializers.ValidationError(field.error_messages["does_not_exist"].format(pk_value=album.pk))
+        return album
 
 
 class GalleryQuerySerializer(PhotoFilterQuerySerializer):

@@ -66,8 +66,9 @@ class AlbumStats:
         ret["rephotographed_photo_count"] = 0
         ret["rephoto_count"] = 0
         ret["user_made_all_rephotos"] = False
-        if albums_str and user_id and user_id > 0:
-            user_id_str = str(int(user_id))
+        if albums_str:
+            # Without a user, the user counts stay 0 as no rephoto has user_id 0.
+            user_id_str = str(int(user_id or 0))
             sql = (
                 "SELECT COUNT(DISTINCT(CASE WHEN p2.user_id="
                 + user_id_str

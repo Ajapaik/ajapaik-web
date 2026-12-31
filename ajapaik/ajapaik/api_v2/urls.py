@@ -2,7 +2,7 @@ from django.urls import path, re_path
 from drf_spectacular.views import SpectacularAPIView
 from rest_framework.permissions import IsAdminUser
 
-from ajapaik.ajapaik.api_v2.albums.views import AlbumListView
+from ajapaik.ajapaik.api_v2.albums.views import AlbumDetailView, AlbumListView, AlbumPhotoAdditionView
 from ajapaik.ajapaik.api_v2.annotations.views import (
     FaceAnnotationDetailView,
     FaceAnnotationFeedbackView,
@@ -96,6 +96,8 @@ urlpatterns = [
     path("photos/", GalleryView.as_view(), name="gallery"),
     path("map/photos/", MapPhotoListView.as_view(), name="map_photos"),
     path("albums/", AlbumListView.as_view(), name="albums"),
+    path("albums/<int:album_id>/", AlbumDetailView.as_view(), name="album_detail"),
+    path("album-photo-additions/", AlbumPhotoAdditionView.as_view(), name="album_photo_additions"),
     path(
         "albums/<int:album_id>/leaderboard/",
         AlbumLeaderboardView.as_view(),

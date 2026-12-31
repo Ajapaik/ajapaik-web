@@ -19,10 +19,10 @@ class MapPhotoListView(V2APIMixin, APIView):
 
     @extend_schema(operation_id="map_photos_list", parameters=[MapPhotoQuerySerializer], responses=MapPhotosSerializer)
     def get(self, request: Request) -> Response:
-        serializer = MapPhotoQuerySerializer(data=request.query_params)
+        profile = request.user.profile if _is_registered_user(request.user) else None
+        serializer = MapPhotoQuerySerializer(data=request.query_params, context={"profile": profile})
         serializer.is_valid(raise_exception=True)
         query = serializer.to_query()
-        profile = request.user.profile if _is_registered_user(request.user) else None
         if query.filters.liked_only and profile is None:
             raise NotAuthenticated
         context = {"selected_photo_ids": get_selected_photo_ids(request.session) if profile else set()}

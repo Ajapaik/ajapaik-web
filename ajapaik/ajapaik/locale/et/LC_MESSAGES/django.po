@@ -2995,3 +2995,7 @@ msgstr "Tundmatud foto ID-d: %(ids)s"
 
 msgid "Give add, remove or both."
 msgstr "Anna add, remove või mõlemad."
+
+#, python-format
+msgid "You cannot add photos to these albums: %(ids)s"
+msgstr "Nendesse albumitesse ei saa sa fotosid lisada: %(ids)s"

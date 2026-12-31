@@ -3230,3 +3230,7 @@ msgstr "Unknown photo ids: %(ids)s"
 
 msgid "Give add, remove or both."
 msgstr "Give add, remove or both."
+
+#, python-format
+msgid "You cannot add photos to these albums: %(ids)s"
+msgstr "You cannot add photos to these albums: %(ids)s"

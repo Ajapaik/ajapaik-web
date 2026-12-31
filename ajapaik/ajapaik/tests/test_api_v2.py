@@ -303,6 +303,8 @@ def test_v2_openapi_schema_is_valid_and_limited_to_v2(tmp_path: Path) -> None:
         "/api/v2/comments/{comment_id}/",
         "/api/v2/comments/{comment_id}/reaction/",
         "/api/v2/albums/",
+        "/api/v2/albums/{album_id}/",
+        "/api/v2/album-photo-additions/",
         "/api/v2/albums/{album_id}/leaderboard/",
         "/api/v2/leaderboard/",
         "/api/v2/photos/{photo_id}/annotations/",
