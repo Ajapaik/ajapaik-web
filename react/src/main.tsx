@@ -1,4 +1,4 @@
-import "bootstrap/dist/css/bootstrap.min.css";
+import "./app/theme.scss";
 import "./app/global.css";
 
 import { StrictMode } from "react";

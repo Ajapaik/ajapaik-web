@@ -3,8 +3,8 @@
 The new frontend, built incrementally to replace the legacy Django templates and jQuery. It only talks to
 the backend through the v2 JSON API (`/api/v2/`).
 
-Stack: React, TypeScript, Vite, React Router, TanStack Query, Bootstrap 5 (plain CSS and CSS modules), a
-typed API client generated from the OpenAPI schema, Vitest with Testing Library, oxlint, oxfmt and knip.
+Stack: React, TypeScript, Vite, React Router, TanStack Query, Bootstrap 5 (themed with Sass, plus CSS modules),
+a typed API client generated from the OpenAPI schema, Vitest with Testing Library, oxlint, oxfmt and knip.
 Packages are managed with pnpm; this `package.json` is the only one in the repository.
 
 ## Development
@@ -28,7 +28,7 @@ Set these in `react/.env.local` to change that:
 ## Scripts
 
 | Command        | What it does                                                     |
-| -------------- | ---------------------------------------------------------------- |
+|----------------|------------------------------------------------------------------|
 | `pnpm dev`     | Development server with hot reload                               |
 | `pnpm build`   | Type check and production build into `dist/`                     |
 | `pnpm test`    | Unit and component tests (`pnpm test:watch` to rerun on changes) |
@@ -44,8 +44,8 @@ Set these in `react/.env.local` to change that:
 generated from it with `@hey-api/openapi-ts`: types for every request and response, and a function for every
 endpoint. Both are committed, so the frontend builds without a backend. Do not edit them by hand.
 
-After changing a v2 serializer or view, run `pnpm gen:api` while the `ajapaik` container is running
-(`AJAPAIK_CONTAINER` overrides the name). `pnpm typecheck` then shows every place the change affects.
+After changing a v2 serializer or view, run `pnpm gen:api` while the `ajapaik` container is running (`AJAPAIK_CONTAINER`
+overrides the name). `pnpm typecheck` then shows every place the change affects.
 
 Fetch data in a module's `queries.ts` with TanStack Query, wrapping the generated function in
 `responseData()`, which throws `ApiError` for error responses.
@@ -62,13 +62,20 @@ src/
     routes.tsx      URLs of the pages
   core/             Shared code that does not belong to one feature
     api/            API client setup, query client, generated client
-    components/     Reusable components: SearchBox, InputFieldGroup, Modal, Pagination, ...
+    components/     Reusable components: SearchBox, JustifiedGallery, Modal, Pagination, ...
     icons/          Icon imports
   test/             Test setup, fixtures and helpers
 ```
 
 Add a new feature as a module under `src/app/`, for example `src/app/map/`, and its route to `routes.tsx`.
 Put a component in `core/components/` once a second module needs it.
+
+## Styling
+
+Use Bootstrap's classes and utilities first, and keep custom CSS to a minimum. `src/app/theme.scss` themes
+Bootstrap with the legacy site's colours (the orange `$primary`); change Bootstrap variables there rather
+than overriding its CSS. Styles that utilities cannot express go in a CSS module next to the component.
+Sass stays on 1.x, because Bootstrap 5.3 does not compile with Sass 2.
 
 ## Icons
 

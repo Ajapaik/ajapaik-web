@@ -1,11 +1,3 @@
-.ajp-card-image {
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
-  background-color: var(--bs-secondary-bg);
-}
-
 .ajp-photo-modal-image {
   display: block;
   max-width: 100%;

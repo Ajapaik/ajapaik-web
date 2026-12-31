@@ -1,0 +1,9 @@
+// Bootstrap, themed with the legacy site's colours. Only set Bootstrap variables here;
+// component styles belong in Bootstrap utility classes or CSS modules.
+@use "bootstrap/scss/bootstrap" with (
+  $primary: #fca311,
+  // White text on the orange accent is hard to read, so active pagination items and the like use black.
+  $component-active-color: #000,
+  // Keep links blue, as on the legacy site; orange text on white is too faint to read.
+  $link-color: #0d6efd
+);

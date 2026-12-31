@@ -38,6 +38,7 @@
     "knip": "^6.59.0",
     "oxfmt": "^0.85.0",
     "oxlint": "^1.100.0",
+    "sass-embedded": "^1.109.0",
     "typescript": "^6.0.3",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"

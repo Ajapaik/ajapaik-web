@@ -31,6 +31,12 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react()],
+    css: {
+      preprocessorOptions: {
+        // Bootstrap 5.3 uses Sass features deprecated in Sass 1.x (removed in 2.x, hence Sass ^1).
+        scss: { quietDeps: true },
+      },
+    },
     server: { port: 5173, strictPort: true, proxy },
     preview: { port: 4173, strictPort: true, proxy },
     test: {
