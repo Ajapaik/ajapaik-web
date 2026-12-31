@@ -6,6 +6,8 @@ type ModalProps = {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Buttons and links at the bottom of the modal. */
+  footer?: ReactNode;
   /** "md" is Bootstrap's default modal width. */
   size?: "sm" | "md" | "lg" | "xl";
 };
@@ -18,7 +20,7 @@ let openModalCount = 0;
  * The close button and a click outside the content close it too. A modal opened over another one
  * stacks on top of it, with a lighter backdrop; closing it closes only that modal.
  */
-export function Modal({ title, onClose, children, size = "xl" }: ModalProps) {
+export function Modal({ title, onClose, children, footer, size = "xl" }: ModalProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [isStacked] = useState(() => openModalCount > 0);
@@ -72,6 +74,7 @@ export function Modal({ title, onClose, children, size = "xl" }: ModalProps) {
             <button type="button" className="btn-close" aria-label="Close" onClick={onClose} />
           </div>
           <div className="modal-body">{children}</div>
+          {footer && <div className="modal-footer">{footer}</div>}
         </div>
       </div>
     </dialog>

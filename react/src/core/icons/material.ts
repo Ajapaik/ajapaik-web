@@ -10,6 +10,7 @@ export { default as locationOffIcon } from "@material-symbols/svg-400/outlined/l
 export { default as locationOnIcon } from "@material-symbols/svg-400/outlined/location_on-fill.svg";
 export { default as logoutIcon } from "@material-symbols/svg-400/outlined/logout-fill.svg";
 export { default as mapIcon } from "@material-symbols/svg-400/outlined/map-fill.svg";
+export { default as moreHorizIcon } from "@material-symbols/svg-400/outlined/more_horiz-fill.svg";
 export { default as movieIcon } from "@material-symbols/svg-400/outlined/movie-fill.svg";
 export { default as navigationIcon } from "@material-symbols/svg-400/outlined/navigation-fill.svg";
 export { default as personPinIcon } from "@material-symbols/svg-400/outlined/person_pin-fill.svg";
