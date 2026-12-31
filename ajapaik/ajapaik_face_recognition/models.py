@@ -7,22 +7,21 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from ajapaik.ajapaik.models import Album, Photo, Points, Profile
+from ajapaik.ajapaik_face_recognition.constants import AgeGroup, Gender
 from ajapaik.utils import most_frequent
 
-CHILD, ADULT, ELDERLY, UNKNOWN, NOT_APPLICABLE = range(5)
 AGE = (
-    (CHILD, _("Child")),
-    (ADULT, _("Adult")),
-    (ELDERLY, _("Elderly")),
-    (UNKNOWN, _("Unknown")),
-    (NOT_APPLICABLE, _("Not Applicable")),
+    (AgeGroup.CHILD, _("Child")),
+    (AgeGroup.ADULT, _("Adult")),
+    (AgeGroup.ELDERLY, _("Elderly")),
+    (AgeGroup.UNKNOWN, _("Unknown")),
+    (AgeGroup.NOT_APPLICABLE, _("Not Applicable")),
 )
-FEMALE, MALE, UNKNOWN, NOT_APPLICABLE = range(4)
 GENDER = (
-    (FEMALE, _("Female")),
-    (MALE, _("Male")),
-    (UNKNOWN, _("Unknown")),
-    (NOT_APPLICABLE, _("Not Applicable")),
+    (Gender.FEMALE, _("Female")),
+    (Gender.MALE, _("Male")),
+    (Gender.UNKNOWN, _("Unknown")),
+    (Gender.NOT_APPLICABLE, _("Not Applicable")),
 )
 
 
@@ -141,10 +140,10 @@ class FaceRecognitionRectangle(models.Model):
             age_suggestions = []
             gender_suggestions = []
             for suggestion in last_suggestions_by_other_users:
-                if suggestion.age and suggestion.age != 4:
+                if suggestion.age is not None and suggestion.age != AgeGroup.NOT_APPLICABLE:
                     age_suggestions.append(suggestion.age)
-                if suggestion.gender and suggestion.gender != 3:
-                    gender_suggestions.append(suggestion.age)
+                if suggestion.gender is not None and suggestion.gender != Gender.NOT_APPLICABLE:
+                    gender_suggestions.append(suggestion.gender)
             if len(age_suggestions) > 0:
                 self.age = most_frequent(age_suggestions)
             else:
@@ -158,7 +157,11 @@ class FaceRecognitionRectangle(models.Model):
             self.gender = gender
         self.save()
         points = 0
-        if last_suggestion_by_current_user is None and int(age) < 3:
+        if (
+            last_suggestion_by_current_user is None
+            and age is not None
+            and int(age) < AgeGroup.UNKNOWN
+        ):
             age_suggestion_points = 20
             Points(
                 action=Points.SUGGESTION_SUBJECT_AGE,
@@ -172,7 +175,7 @@ class FaceRecognitionRectangle(models.Model):
         if (
             last_suggestion_by_current_user is None
             and gender is not None
-            and int(gender) < 2
+            and int(gender) < Gender.UNKNOWN
         ):
             gender_suggestion_points = 20
             Points(

@@ -1,0 +1,19 @@
+/* Undo the browser's dialog box styles; Bootstrap's .modal positions the dialog. */
+.dialog {
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.dialog::backdrop {
+  background-color: #000;
+  opacity: 0.5;
+}
+
+/* Over another modal, a lighter backdrop, so that the two together are not much darker than one. */
+.stacked::backdrop {
+  opacity: 0.25;
+}

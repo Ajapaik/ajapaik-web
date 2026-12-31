@@ -79,6 +79,12 @@ def photo_transform_version(photo: IIIFPhoto) -> str:
     return f"f{flip}i{invert}r{rotated}"
 
 
+def build_iiif_service_path(photo: IIIFPhoto) -> str:
+    """Public IIIF 3.0 Image API service id of a photo; clients append region/size/rotation/quality."""
+    prefix = getattr(settings, "IIIF_IMAGE_PATH_PREFIX", "/iiif/3").rstrip("/")
+    return f"{prefix}/{photo.id}"
+
+
 def build_iiif_thumb_path(
     photo: IIIFPhoto,
     thumb_size: int = 400,

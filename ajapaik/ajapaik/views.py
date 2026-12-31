@@ -8,9 +8,8 @@ from xml.etree import ElementTree as ET
 from django.conf import settings
 from django.contrib.gis.geos import Point
 from django.contrib.gis.measure import D
-from django.core.cache import cache
 from django.core.exceptions import ObjectDoesNotExist
-from django.db.models import F, Max, Min, Q, Sum
+from django.db.models import F, Max, Min, Q
 from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -19,8 +18,6 @@ from django.utils.translation import gettext as _
 from django.views.decorators.cache import cache_control
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import condition
-from haystack.inputs import AutoQuery
-from haystack.query import SearchQuerySet
 from PIL import Image, ImageFile
 from rest_framework.renderers import JSONRenderer
 from sorl.thumbnail import delete, get_thumbnail
@@ -54,8 +51,9 @@ from ajapaik.ajapaik.models import (
     MuisCollection,
     Photo,
     PhotoLike,
-    Points,
+    Profile,
 )
+from ajapaik.ajapaik.photo_selection_service import get_selected_photo_ids, save_selected_photo_ids
 from ajapaik.ajapaik.serializers import (
     AlbumPreviewSerializer,
     DatingSerializer,
@@ -68,7 +66,12 @@ from ajapaik.ajapaik.serializers import (
 )
 from ajapaik.ajapaik.stats_sql import AlbumStats
 from ajapaik.ajapaik.user_middleware import is_bot_request
-from ajapaik.ajapaik_face_recognition.models import FaceRecognitionRectangle
+from ajapaik.ajapaik.statistics_service import get_general_statistics
+from ajapaik.ajapaik_geotags.services import (
+    choose_next_photo_to_geotag,
+    get_photos_to_geotag,
+    get_session_skipped_photo_ids,
+)
 from ajapaik.utils import (
     calculate_thumbnail_size,
     calculate_thumbnail_size_max_height,
@@ -76,7 +79,10 @@ from ajapaik.utils import (
     last_modified,
 )
 
+from .album_service import add_photos_to_albums, get_frontpage_albums
+from ajapaik.ajapaik_curator.services import get_selectable_albums
 from .gallery_service import get_filtered_data_for_gallery
+from .photo_service import LIKE_LEVEL, LOVE_LEVEL, get_photo_liker_count, set_photo_like
 from .utils import get_pagination_parameters, is_ajax
 
 log = logging.getLogger(__name__)
@@ -182,56 +188,18 @@ def image_full(request, photo_id=None, pseudo_slug=None):
 
 
 def get_general_info_modal_content(request):
-    cached_data = cache.get("general_info_modal_cache", None)
-
-    if cached_data is None:
-        photo_qs = Photo.objects.filter(rephoto_of__isnull=True)
-        rephoto_qs = Photo.objects.filter(rephoto_of__isnull=False)
-        geotags_qs = GeoTag.objects.filter()
-        person_annotation_qs = FaceRecognitionRectangle.objects.filter(deleted=None)
-        person_annotation_with_person_album_qs = person_annotation_qs.exclude(
-            subject_consensus=None
-        )
-        person_annotation_with_subject_data_qs = person_annotation_qs.exclude(
-            Q(gender=None) & Q(age=None)
-        )
-        cached_data = {
-            "photos_count": photo_qs.count(),
-            "contributing_users_count": geotags_qs.distinct("user").count(),
-            "photos_geotagged_count": photo_qs.filter(
-                lat__isnull=False, lon__isnull=False
-            ).count(),
-            "rephotos_count": rephoto_qs.count(),
-            "rephotographing_users_count": rephoto_qs.order_by("user")
-            .distinct("user")
-            .count(),
-            "photos_with_rephotos_count": rephoto_qs.order_by("rephoto_of_id")
-            .distinct("rephoto_of_id")
-            .count(),
-            "person_annotation_count": person_annotation_qs.count(),
-            "person_annotation_count_with_person_album": person_annotation_with_person_album_qs.count(),
-            "person_annotation_count_with_subject_data": person_annotation_with_subject_data_qs.count(),
-        }
-        cache.set(
-            "general_info_modal_cache",
-            cached_data,
-            settings.GENERAL_INFO_MODAL_CACHE_TTL,
-        )
+    stats = get_general_statistics()
     context = {
         "user": request.user,
-        "total_photo_count": cached_data["photos_count"],
-        "contributing_users": cached_data["contributing_users_count"],
-        "total_photos_tagged": cached_data["photos_geotagged_count"],
-        "rephoto_count": cached_data["rephotos_count"],
-        "rephotographing_users": cached_data["rephotographing_users_count"],
-        "rephotographed_photo_count": cached_data["photos_with_rephotos_count"],
-        "person_annotation_count": cached_data["person_annotation_count"],
-        "person_annotation_count_with_person_album": cached_data[
-            "person_annotation_count_with_person_album"
-        ],
-        "person_annotation_count_with_subject_data": cached_data[
-            "person_annotation_count_with_subject_data"
-        ],
+        "total_photo_count": stats.photos_count,
+        "contributing_users": stats.contributing_users_count,
+        "total_photos_tagged": stats.photos_geotagged_count,
+        "rephoto_count": stats.rephotos_count,
+        "rephotographing_users": stats.rephotographing_users_count,
+        "rephotographed_photo_count": stats.photos_with_rephotos_count,
+        "person_annotation_count": stats.person_annotation_count,
+        "person_annotation_count_with_person_album": stats.person_annotation_count_with_person_album,
+        "person_annotation_count_with_subject_data": stats.person_annotation_count_with_subject_data,
     }
 
     return render(request, "info/_general_info_modal_content.html", context)
@@ -337,70 +305,45 @@ def _get_album_choices(qs=None, start=None, end=None):
     return albums
 
 
+def _get_game_json_photo(photo: Photo | None, profile: Profile) -> dict:
+    if photo is None:
+        return {}
+    last_confirm_geotag_by_this_user = (
+        photo.geotags.filter(user_id=profile.id, type=GeoTag.CONFIRMATION)
+        .order_by("-created")
+        .first()
+    )
+    photo.user_already_confirmed = bool(
+        last_confirm_geotag_by_this_user
+        and photo.lat == last_confirm_geotag_by_this_user.lat
+        and photo.lon == last_confirm_geotag_by_this_user.lon
+    )
+    photo.user_already_geotagged = photo.geotags.filter(user_id=profile.id).exists()
+    photo.user_likes = PhotoLike.objects.filter(profile=profile, photo=photo, level=1).exists()
+    photo.user_loves = PhotoLike.objects.filter(profile=profile, photo=photo, level=2).exists()
+    photo.user_like_count = PhotoLike.objects.filter(photo=photo).distinct("profile").count()
+    return Photo.get_game_json_format_photo(photo)
+
+
 def fetch_stream(request):
     profile = request.get_user().profile
     form = GameNextPhotoForm(request.GET)
     data = {"photo": None, "userSeenAll": False, "nothingMoreToShow": False}
     if form.is_valid():
-        qs = Photo.objects.filter(rephoto_of__isnull=True)
-        form_area = form.cleaned_data["area"]
-        form_album = form.cleaned_data["album"]
         form_photo = form.cleaned_data["photo"]
-        # TODO: Correct implementation
         if form_photo:
-            form_photo.user_already_confirmed = False
-            last_confirm_geotag_by_this_user_for_photo = (
-                form_photo.geotags.filter(user_id=profile.id, type=GeoTag.CONFIRMATION)
-                .order_by("-created")
-                .first()
-            )
-            if last_confirm_geotag_by_this_user_for_photo and (
-                form_photo.lat == last_confirm_geotag_by_this_user_for_photo.lat
-                and form_photo.lon == last_confirm_geotag_by_this_user_for_photo.lon
-            ):
-                form_photo.user_already_confirmed = True
-            form_photo.user_already_geotagged = form_photo.geotags.filter(
-                user_id=profile.id
-            ).exists()
-            form_photo.user_likes = PhotoLike.objects.filter(
-                profile=profile, photo=form_photo, level=1
-            ).exists()
-            form_photo.user_loves = PhotoLike.objects.filter(
-                profile=profile, photo=form_photo, level=2
-            ).exists()
-            form_photo.user_like_count = (
-                PhotoLike.objects.filter(photo=form_photo).distinct("profile").count()
+            data["photo"] = _get_game_json_photo(form_photo, profile)
+        else:
+            next_photo = choose_next_photo_to_geotag(
+                profile,
+                get_photos_to_geotag(form.cleaned_data["album"], form.cleaned_data["area"]),
+                get_session_skipped_photo_ids(request.session),
             )
             data = {
-                "photo": Photo.get_game_json_format_photo(form_photo),
-                "userSeenAll": False,
-                "nothingMoreToShow": False,
+                "photo": _get_game_json_photo(next_photo.photo, profile),
+                "userSeenAll": next_photo.user_seen_all,
+                "nothingMoreToShow": next_photo.nothing_more_to_show,
             }
-        else:
-            if form_album:
-                # TODO: Could be done later where we're frying our brains with nextPhoto logic anyway
-                photos_ids_in_album = list(
-                    form_album.photos.values_list("id", flat=True)
-                )
-                subalbums = form_album.subalbums.exclude(atype=Album.AUTO)
-                for sa in subalbums:
-                    photos_ids_in_subalbum = list(
-                        sa.photos.values_list("id", flat=True)
-                    )
-                    photos_ids_in_album += photos_ids_in_subalbum
-                qs = qs.filter(pk__in=photos_ids_in_album)
-            elif form_area:
-                qs = qs.filter(area=form_area)
-            # FIXME: Ugly
-            try:
-                response = Photo.get_next_photo_to_geotag(qs, request)
-                data = {
-                    "photo": response[0],
-                    "userSeenAll": response[1],
-                    "nothingMoreToShow": response[2],
-                }
-            except IndexError:
-                pass
 
     return HttpResponse(json.dumps(data), content_type="application/json")
 
@@ -546,25 +489,12 @@ def frontpage_async_albums(request):
             page = 1
         page_size = settings.FRONTPAGE_DEFAULT_ALBUM_PAGE_SIZE
 
-        albums = Album.objects
-        if form.cleaned_data["people"]:
-            albums = albums.filter(cover_photo__isnull=False, atype=Album.PERSON)
-        if form.cleaned_data["collections"]:
-            albums = albums.filter(
-                atype=Album.COLLECTION, cover_photo__isnull=False, is_public=True
-            )
-        if form.cleaned_data["film"]:
-            albums = albums.filter(
-                is_film_still_album=True, cover_photo__isnull=False, is_public=True
-            )
-        if albums == Album.objects:
-            albums = albums.exclude(atype__in=[Album.AUTO, Album.FAVORITES]).filter(
-                cover_photo__isnull=False, is_public=True
-            )
-        q = form.cleaned_data["q"]
-        if q:
-            sqs = SearchQuerySet().models(Album).filter(content=AutoQuery(q))
-            albums = albums.filter(pk__in=[r.pk for r in sqs])
+        albums = get_frontpage_albums(
+            form.cleaned_data["q"],
+            people=form.cleaned_data["people"],
+            collections=form.cleaned_data["collections"],
+            film=form.cleaned_data["film"],
+        )
         total = albums.count()
 
         start, end, max_page, page = get_pagination_parameters(page, total, page_size)
@@ -585,14 +515,7 @@ def frontpage_async_albums(request):
 
 @ensure_csrf_cookie
 def photo_selection(request):
-    # Retrieve and normalize the current selection to a set of integers
-    photo_ids_set = set()
-    if selection := request.session.get("photo_selection"):
-        for pid in selection:
-            try:
-                photo_ids_set.add(int(pid))
-            except (ValueError, TypeError):
-                continue
+    photo_ids_set = get_selected_photo_ids(request.session)
 
     if request.method == "POST":
         if "selection" in request.POST:
@@ -634,11 +557,7 @@ def photo_selection(request):
         if "clear" in request.POST:
             photo_ids_set = set()
 
-        # Update session with sorted list of ints
-        new_selection = sorted(list(photo_ids_set))
-        request.session["photo_selection"] = new_selection
-        request.session["photo_selection_ts"] = int(time() * 1000)
-        request.session.modified = True
+        save_selected_photo_ids(request.session, photo_ids_set)
 
     # Final normalization before return (redundant but safe)
     current_selection = sorted(list(photo_ids_set))
@@ -685,54 +604,19 @@ def upload_photo_selection(request):
     context = {"ajapaik_facebook_link": settings.AJAPAIK_FACEBOOK_LINK, "error": False}
     profile = request.get_user().profile
     if form.is_valid() and profile.is_legit():
-        albums = Album.objects.filter(id__in=request.POST.getlist("albums"))
+        albums = get_selectable_albums(profile).filter(id__in=request.POST.getlist("albums"))
         photo_ids = json.loads(form.cleaned_data["selection"])
 
         if not albums.exists():
             context["error"] = _("Cannot upload to these albums")
 
-        album_photos = []
-        points = []
-        for a in albums:
-            for pid in photo_ids:
-                try:
-                    p = Photo.objects.get(pk=pid)
-                    existing_link = AlbumPhoto.objects.filter(
-                        album=a, photo_id=pid
-                    ).first()
-                    if not existing_link:
-                        album_photos.append(
-                            AlbumPhoto(
-                                photo=p,
-                                album=a,
-                                profile=profile,
-                                type=AlbumPhoto.RECURATED,
-                            )
-                        )
-                        points.append(
-                            Points(
-                                user=profile,
-                                action=Points.PHOTO_RECURATION,
-                                photo_id=pid,
-                                points=30,
-                                album=a,
-                                created=timezone.now(),
-                            )
-                        )
-                except:  # noqa
-                    pass
-                if a.cover_photo is None and p is not None:
-                    a.cover_photo = p
-
-        AlbumPhoto.objects.bulk_create(album_photos)
-        Points.objects.bulk_create(points)
-
-        for a in albums:
-            a.set_calculated_fields()
-            a.light_save()
-
-        profile.set_calculated_fields()
-        profile.save()
+        valid_photo_ids = []
+        for pid in photo_ids:
+            try:
+                valid_photo_ids.append(int(pid))
+            except (ValueError, TypeError):
+                continue
+        add_photos_to_albums(profile, list(albums), valid_photo_ids)
         context["message"] = _("Recuration successful")
 
         if len(photo_ids) == 1:
@@ -758,7 +642,7 @@ def _get_photo_display_thumb_size(photo_obj):
     return get_thumbnail(photo_obj.image, "1024x1024").size
 
 
-def _should_record_photo_view(request: HttpRequest) -> bool:
+def _should_record_photo_view(request) -> bool:
     """Return True when a photo view should update view_count/session state.
 
     Skips known crawlers/bots and cookieless unauthenticated requests so that
@@ -1124,37 +1008,14 @@ def update_like_state(request):
     if form.is_valid() and profile:
         p = form.cleaned_data["photo"]
         like = PhotoLike.objects.filter(photo=p, profile=profile).first()
-        if like:
-            if like.level == 1:
-                like.level = 2
-                like.save()
-                context["level"] = 2
-            elif like.level == 2:
-                like.delete()
-                context["level"] = 0
-                p.first_like = None
-                p.latest_list = None
-        else:
-            like = PhotoLike(profile=profile, photo=p, level=1)
-            like.save()
-            context["level"] = 1
-        like_sum = p.likes.aggregate(Sum("level"))["level__sum"]
-        if not like_sum:
-            like_sum = 0
-        like_count = p.likes.distinct("profile").count()
-        context["likeCount"] = like_count
-        p.like_count = like_sum
-        if like_count > 0:
-            first_like = p.likes.order_by("created").first()
-            latest_like = p.likes.order_by("-created").first()
-            if first_like:
-                p.first_like = first_like.created
-            if latest_like:
-                p.latest_like = latest_like.created
-        else:
-            p.first_like = None
-            p.latest_like = None
-        p.light_save()
+        # Each click moves the like one step along: none -> like -> love -> none.
+        next_level = {None: LIKE_LEVEL, LIKE_LEVEL: LOVE_LEVEL, LOVE_LEVEL: 0}.get(
+            like.level if like else None
+        )
+        if next_level is not None:
+            set_photo_like(profile, p, next_level)
+            context["level"] = next_level
+        context["likeCount"] = get_photo_liker_count(p)
 
     return HttpResponse(json.dumps(context), content_type="application/json")
 

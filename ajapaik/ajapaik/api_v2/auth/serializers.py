@@ -1,9 +1,10 @@
+from django.conf import settings
 from rest_framework import serializers
 from rest_framework_dataclasses.serializers import DataclassSerializer
 
 from ajapaik.ajapaik.api_v2.permissions import CSV_UPLOADERS_GROUP, is_in_group
 from ajapaik.ajapaik.models import Profile
-from ajapaik.ajapaik_profile.services import Credentials, NewAccount
+from ajapaik.ajapaik_profile.services import Credentials, NewAccount, ProfileSettingsChanges
 
 
 class CurrentUserPermissionsSerializer(serializers.Serializer):
@@ -71,3 +72,17 @@ class RegistrationResultSerializer(serializers.Serializer):
 
 class PasswordResetSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
+
+
+class ProfileSettingsSerializer(DataclassSerializer):
+    """Partial update: omitted settings are left unchanged; null is not accepted."""
+
+    display_name = serializers.CharField(max_length=255, required=False)
+    preferred_language = serializers.ChoiceField(
+        choices=[code for code, _name in settings.LANGUAGES], required=False
+    )
+    newsletter_consent = serializers.BooleanField(required=False)
+    wikimedia_commons_rephoto_upload_consent = serializers.BooleanField(required=False)
+
+    class Meta:
+        dataclass = ProfileSettingsChanges

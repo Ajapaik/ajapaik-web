@@ -20,6 +20,8 @@ from ajapaik.ajapaik_curator.curator_drivers.wikimediacommons import CommonsDriv
 logger = logging.getLogger(__name__)
 
 PARENT_ALBUM_CANDIDATE_LIMIT = 50
+# Album types users can create; the other types come from imports or are internal.
+CREATABLE_ALBUM_TYPES = (Album.CURATED, Album.PERSON)
 
 
 class AlbumNotFound(Exception):
@@ -262,6 +264,42 @@ def update_album_search_index(album: Album) -> None:
         )
 
 
+def _get_parent_album(profile: Profile, parent_album_id: int | None, album: Album | None = None) -> Album | None:
+    """The profile's own public album or an open album; raises ``InvalidParentAlbum``."""
+    if not parent_album_id:
+        return None
+    candidates = Album.objects.filter(
+        Q(profile=profile, is_public=True, pk=parent_album_id) | Q(open=True, pk=parent_album_id)
+    )
+    if album is not None:
+        candidates = candidates.exclude(id=album.id)
+    try:
+        return candidates.get()
+    except Album.DoesNotExist as exc:
+        raise InvalidParentAlbum from exc
+
+
+def create_curator_album(profile: Profile, atype: int, changes: CuratorAlbumChanges) -> Album:
+    """A new curated or person album owned by ``profile``; raises ``InvalidParentAlbum``."""
+    if atype not in CREATABLE_ALBUM_TYPES:
+        raise ValueError(f"Users cannot create albums of type {atype}")
+    album = Album(
+        profile=profile,
+        atype=atype,
+        name=changes.name,
+        description=changes.description,
+        open=changes.open,
+        is_public=changes.is_public,
+        subalbum_of=_get_parent_album(profile, changes.parent_album_id),
+    )
+    if changes.area_lat is not None and changes.area_lng is not None:
+        album.lat = changes.area_lat
+        album.lon = changes.area_lng
+    # A full save sets the geography, updates the parent album's counts and the search index.
+    album.save()
+    return album
+
+
 def update_curator_album(
     profile: Profile, album_id: int, changes: CuratorAlbumChanges
 ) -> CuratorAlbumUpdateResult:
@@ -293,16 +331,7 @@ def update_curator_album(
         album.geography = Point(x=float(album.lon), y=float(album.lat), srid=4326)
         fields_to_update.extend(["lat", "lon", "geography"])
 
-    if changes.parent_album_id:
-        try:
-            album.subalbum_of = Album.objects.exclude(id=album.id).get(
-                Q(profile=profile, is_public=True, pk=changes.parent_album_id)
-                | Q(open=True, pk=changes.parent_album_id)
-            )
-        except Album.DoesNotExist as exc:
-            raise InvalidParentAlbum from exc
-    else:
-        album.subalbum_of = None
+    album.subalbum_of = _get_parent_album(profile, changes.parent_album_id, album)
     fields_to_update.append("subalbum_of")
 
     # update_fields avoids the expensive set_calculated_fields() and recursive parent saves

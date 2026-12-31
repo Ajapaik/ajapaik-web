@@ -7,6 +7,7 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, override_settings
+from django.utils import timezone
 from django.utils.crypto import get_random_string
 from PIL import Image
 
@@ -147,7 +148,7 @@ def test_rephoto_upload_flip_keeps_rephoto_unflipped_and_saves_accuracy(tmp_path
         override_settings(DEBUG=True, MEDIA_ROOT=str(tmp_path)),
         patch.object(Photo, "find_similar"),
         patch.object(Photo, "reverse_geocode_location"),
-        patch("ajapaik.ajapaik_upload.rephoto.views._extract_and_save_data_from_exif"),
+        patch("ajapaik.ajapaik_upload.rephoto.services._extract_and_save_data_from_exif"),
     ):
         resp = rephoto_views.rephoto_upload(req, historic.id)
 
@@ -183,7 +184,7 @@ def test_rephoto_upload_deduplicates_within_90s_and_by_client_upload_id(tmp_path
         override_settings(DEBUG=True, MEDIA_ROOT=str(tmp_path)),
         patch.object(Photo, "find_similar"),
         patch.object(Photo, "reverse_geocode_location"),
-        patch("ajapaik.ajapaik_upload.rephoto.views._extract_and_save_data_from_exif"),
+        patch("ajapaik.ajapaik_upload.rephoto.services._extract_and_save_data_from_exif"),
     ):
         # First upload
         req1 = _attach_user(
@@ -255,3 +256,32 @@ def test_rephoto_upload_rejects_non_post_and_unauthenticated() -> None:
     resp_anon = rephoto_views.rephoto_upload(req_anon_user, historic.id)
     assert "error" in json.loads(resp_anon.content)
     assert Photo.objects.filter(rephoto_of=historic).count() == 0
+
+
+@pytest.mark.django_db
+def test_rephoto_upload_date_taken_sets_the_rephoto_date_not_the_originals(tmp_path):
+    Licence.objects.get_or_create(id=17, defaults={"name": "CC BY 4.0"})
+    user = _make_user("rephoto_date_user")
+    historic = _make_photo("Dated historic photo")
+    req = _attach_user(
+        RequestFactory().post(
+            f"/rephoto-upload/{historic.id}/",
+            {
+                "dateTaken": "31.12.2026 14:05",
+                "user_file[]": SimpleUploadedFile("rephoto.jpg", _make_jpeg_bytes(), content_type="image/jpeg"),
+            },
+        ),
+        user,
+    )
+
+    with (
+        override_settings(DEBUG=True, MEDIA_ROOT=str(tmp_path)),
+        patch.object(Photo, "find_similar"),
+        patch("ajapaik.ajapaik_upload.rephoto.services._extract_and_save_data_from_exif"),
+    ):
+        rephoto_id = json.loads(rephoto_views.rephoto_upload(req, historic.id).content)["new_id"]
+
+    historic.refresh_from_db()
+    assert historic.date is None
+    rephoto_date = timezone.localtime(Photo.objects.get(pk=rephoto_id).date)
+    assert (rephoto_date.date().isoformat(), rephoto_date.hour, rephoto_date.minute) == ("2026-12-31", 14, 5)

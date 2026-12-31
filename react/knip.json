@@ -1,0 +1,7 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.tsx", "scripts/*.mjs"],
+  "project": ["src/**/*.{ts,tsx,scss}", "scripts/**/*.mjs"],
+  "ignore": ["src/core/api/generated/**"],
+  "ignoreDependencies": ["bootstrap"]
+}

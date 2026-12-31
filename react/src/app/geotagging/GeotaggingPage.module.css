@@ -1,0 +1,10 @@
+.map {
+  height: 60vh;
+}
+
+@media (min-width: 992px) {
+  /* The map fills the window below the header, next to the photo. */
+  .map {
+    height: calc(100vh - 3.75rem);
+  }
+}

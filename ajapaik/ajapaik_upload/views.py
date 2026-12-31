@@ -4,11 +4,12 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from ajapaik.ajapaik.decorators import registered_post_login_required
-from ajapaik.ajapaik.models import Album, AlbumPhoto, Licence, Photo
+from ajapaik.ajapaik.models import Album, Licence, Photo
 from ajapaik.ajapaik_upload.forms import (
     UserPhotoUploadAddAlbumForm,
     UserPhotoUploadForm,
 )
+from ajapaik.ajapaik_upload.services import add_user_photo
 
 
 @registered_post_login_required
@@ -25,35 +26,8 @@ def user_upload(request):
         profile = request.get_user().profile
 
         if form.is_valid() and albums and len(albums) > 0:
-            photo = form.save(commit=False)
-            photo.user = profile
-
-            if photo.uploader_is_author:
-                photo.author = profile.get_display_name
-                photo.licence = Licence.objects.get(id=17)  # CC BY 4.0
-
-            photo.save()
-            photo.set_aspect_ratio()
-            photo.find_similar()
-            albums = request.POST.getlist("albums")
             target_albums = list(Album.objects.filter(id__in=albums))
-            album_photos = [
-                AlbumPhoto(
-                    photo=photo,
-                    album=album,
-                    type=AlbumPhoto.UPLOADED,
-                    profile=profile,
-                )
-                for album in target_albums
-            ]
-            if album_photos:
-                AlbumPhoto.objects.bulk_create(album_photos)
-
-            for album in target_albums:
-                album.set_calculated_fields()
-                album.light_save()
-            Album.sync_parent_calculated_fields_for(target_albums)
-            photo.add_to_source_album()
+            photo = add_user_photo(profile, form.save(commit=False), target_albums)
 
             if request.POST.get("geotag") == "true":
                 return redirect(

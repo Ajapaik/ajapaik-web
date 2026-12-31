@@ -26,8 +26,7 @@ def _make_photo(**kwargs: Any) -> Photo:
 
 
 def _make_album(name: str = "IIIF album", **kwargs: Any) -> Album:
-    kwargs.setdefault("atype", Album.CURATED)
-    album = Album(name=name, **kwargs)
+    album = Album(name=name, **{"atype": Album.CURATED, **kwargs})
     album.light_save()
     return album
 
@@ -248,10 +247,9 @@ def test_photo_model_iiif_mode_skips_sorl_in_game_json_and_legacy_helpers() -> N
         height=1000,
         image_unscaled="uploads/unscaled.jpg",
     )
-    photo.user_already_confirmed = False
-    photo.user_already_geotagged = False
-    photo.user_likes = False
-    photo.user_loves = False
+    # Set by the game view for the current user.
+    photo.user_already_confirmed = photo.user_already_geotagged = False
+    photo.user_likes = photo.user_loves = False
     photo.user_like_count = 0
 
     with (

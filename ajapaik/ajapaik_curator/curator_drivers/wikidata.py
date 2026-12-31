@@ -1,8 +1,7 @@
 import json
 
 import requests
-
-WIKIDATA_URL = "https://www.wikidata.org/w/api.php"
+from django.conf import settings
 
 WIKIDATA_ACTION_TRANSLATE = "wbgetentities"
 WIKIDATA_FORMAT = "json"
@@ -11,12 +10,16 @@ TRANSLATIONS_IN_USE = "et|ru|en"
 FALLBACK_TRANSLATION = "en"
 
 
+def get_api_url() -> str:
+    return f"{settings.WIKIDATA_BASE_URL.rstrip('/')}/w/api.php"
+
+
+def get_item_url(item_id: str) -> str:
+    return f"{settings.WIKIDATA_BASE_URL.rstrip('/')}/wiki/{item_id}"
+
+
 def get_label_translation(label_id):
-    global \
-        WIKIDATA_URL, \
-        WIKIDATA_FORMAT, \
-        WIKIDATA_ACTION_TRANSLATE, \
-        FALLBACK_TRANSLATION
+    global WIKIDATA_FORMAT, WIKIDATA_ACTION_TRANSLATE, FALLBACK_TRANSLATION
 
     params = {
         "action": WIKIDATA_ACTION_TRANSLATE,
@@ -27,7 +30,7 @@ def get_label_translation(label_id):
         "props": "labels",
     }
 
-    result = requests.get(url=WIKIDATA_URL, params=params)
+    result = requests.get(url=get_api_url(), params=params)
 
     translations = result.json()["entities"][label_id]["labels"]
 
